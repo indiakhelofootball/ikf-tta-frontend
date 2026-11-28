@@ -97,7 +97,11 @@ function VendorManagementPage() {
     }
 
     if (filterType) {
-      filtered = filtered.filter((v) => v.vendorType === filterType);
+      filtered = filtered.filter((v) =>
+        Array.isArray(v.serviceTypes) && v.serviceTypes.length > 0
+          ? v.serviceTypes.includes(filterType)
+          : v.vendorType === filterType
+      );
     }
 
     // Sort

@@ -193,8 +193,6 @@ function apiToLocal(apiItem) {
     id: apiItem.id,
     name: apiItem.value,
     comment: apiItem.comment || '',
-    serviceType: apiItem.serviceType || '',
-    entityType: apiItem.entityType || '',
   };
 }
 
@@ -203,8 +201,6 @@ function localToApi(category, localItem) {
     category,
     value: localItem.name,
     comment: localItem.comment || '',
-    serviceType: localItem.serviceType || '',
-    entityType: localItem.entityType || '',
   };
 }
 
@@ -272,9 +268,7 @@ function isServerId(id) {
 }
 
 function sameOption(a, b) {
-  return a.name === b.name
-    && (a.serviceType || '') === (b.serviceType || '')
-    && (a.entityType || '') === (b.entityType || '');
+  return a.name === b.name;
 }
 
 async function reloadAfterWrite(cacheKey) {
@@ -449,11 +443,8 @@ export function getVendorNamesList() {
   return getVendorNames().map(item => item.name);
 }
 
-export function getFilteredVendorNames(serviceType, entityType) {
-  let list = getVendorNames();
-  if (serviceType) list = list.filter(item => item.serviceType === serviceType);
-  if (entityType) list = list.filter(item => item.entityType === entityType);
-  return list;
+export function getFilteredVendorNames() {
+  return getVendorNames();
 }
 
 // ── Async: fetch from API and refresh in-memory cache ───────────────

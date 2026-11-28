@@ -4,7 +4,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import {
   Box, Container, Typography, Paper, Stack, TextField,
   Button, IconButton, Divider, Tooltip, Alert,
-  FormControl, Select, MenuItem, Chip, FormControlLabel, Switch,
+  Chip, FormControlLabel, Switch,
 } from '@mui/material';
 import {
   Add as AddIcon,
@@ -267,16 +267,12 @@ function OptionPanel({ title, subtitle, items, onSave, onRename = null, autoCode
   );
 }
 
-/* ── Vendor Name Panel (with Service Type + Entity Type tags) ── */
-function VendorNamePanel({ items, onSave, onUpdate, serviceTypes, entityTypes }) {
+/* ── Vendor Name Panel (pure decoupled name list) ── */
+function VendorNamePanel({ items, onSave, onUpdate }) {
   const [list, setList] = useState(items);
   const [newName, setNewName] = useState('');
-  const [newServiceType, setNewServiceType] = useState('');
-  const [newEntityType, setNewEntityType] = useState('');
   const [editingId, setEditingId] = useState(null);
   const [editName, setEditName] = useState('');
-  const [editServiceType, setEditServiceType] = useState('');
-  const [editEntityType, setEditEntityType] = useState('');
   const [dupeError, setDupeError] = useState('');
   const [query, setQuery] = useState('');
 
@@ -284,20 +280,15 @@ function VendorNamePanel({ items, onSave, onUpdate, serviceTypes, entityTypes })
 
   const needle = query.trim().toLowerCase();
   const shown = needle
-    ? list.filter(item => item.name.toLowerCase().includes(needle)
-      || (item.serviceType || '').toLowerCase().includes(needle))
+    ? list.filter(item => item.name.toLowerCase().includes(needle))
     : list;
 
   const persist = (action, updated) => { setList(updated); onSave(action, updated); };
 
-  const isDuplicate = (name, serviceType, entityType, excludeId = null) => {
+  const isDuplicate = (name, excludeId = null) => {
     const lower = name.toLowerCase().trim();
-    const svcLower = (serviceType || '').toLowerCase();
-    const entLower = (entityType || '').toLowerCase();
     return list.some(item =>
       item.name.toLowerCase().trim() === lower &&
-      (item.serviceType || '').toLowerCase() === svcLower &&
-      (item.entityType || '').toLowerCase() === entLower &&
       item.id !== excludeId
     );
   };
@@ -305,14 +296,14 @@ function VendorNamePanel({ items, onSave, onUpdate, serviceTypes, entityTypes })
   const handleAdd = () => {
     const name = newName.trim();
     if (!name) return;
-    if (isDuplicate(name, newServiceType, newEntityType)) {
-      setDupeError(`"${name}" already exists for this service type / entity type.`);
+    if (isDuplicate(name)) {
+      setDupeError(`"${name}" already exists.`);
       return;
     }
     setDupeError('');
-    const newItem = { id: localId(), name, serviceType: newServiceType, entityType: newEntityType };
+    const newItem = { id: localId(), name };
     persist({ type: 'add', item: newItem }, [...list, newItem]);
-    setNewName(''); setNewServiceType(''); setNewEntityType('');
+    setNewName('');
   };
 
   const handleDelete = (target) => persist(
@@ -322,25 +313,22 @@ function VendorNamePanel({ items, onSave, onUpdate, serviceTypes, entityTypes })
 
   const startEdit = (item) => {
     setEditingId(item.id); setEditName(item.name);
-    setEditServiceType(item.serviceType || ''); setEditEntityType(item.entityType || '');
     setDupeError('');
   };
 
   const handleSaveEdit = () => {
     const name = editName.trim();
     if (!name) return;
-    if (isDuplicate(name, editServiceType, editEntityType, editingId)) {
-      setDupeError(`"${name}" already exists for this service type / entity type.`);
+    if (isDuplicate(name, editingId)) {
+      setDupeError(`"${name}" already exists.`);
       return;
     }
     setDupeError('');
-    // The bulk save is get_or_create on the name, so through it a rename adds a
-    // second row and a service-type change on an existing name is skipped. A
-    // saved row is therefore updated in place by its id. Only a server row has
-    // a numeric id; a row still waiting on its add carries a local string id.
+    // A saved row is updated in place by its id so FK references (e.g. CSR partners)
+    // follow the rename instead of creating a duplicate row.
     const original = list.find(item => item.id === editingId);
     if (onUpdate && original && typeof original.id === 'number') {
-      onUpdate(original, { name, serviceType: editServiceType, entityType: editEntityType });
+      onUpdate(original, { name });
       setEditingId(null);
       return;
     }
@@ -348,15 +336,12 @@ function VendorNamePanel({ items, onSave, onUpdate, serviceTypes, entityTypes })
       setEditingId(null);
       return;
     }
-    const edited = { ...original, name, serviceType: editServiceType, entityType: editEntityType };
+    const edited = { ...original, name };
     persist({ type: 'edit', item: edited }, list.map(item => (item.id === editingId ? edited : item)));
     setEditingId(null);
   };
 
   const handleCancelEdit = () => { setEditingId(null); setDupeError(''); };
-
-  const selectSx = { borderRadius: '12px', fontSize: '0.85rem' };
-  const menuMaxH = { PaperProps: { sx: { maxHeight: 300 } } };
 
   return (
     <Paper elevation={0} sx={{ border: '1.5px solid #e8e8e8', borderRadius: '20px', overflow: 'hidden' }}>
@@ -364,7 +349,7 @@ function VendorNamePanel({ items, onSave, onUpdate, serviceTypes, entityTypes })
       <Box sx={{ px: 3.5, py: 2.5, bgcolor: '#fafafa', borderBottom: '1px solid #e8e8e8' }}>
         <Typography sx={{ fontSize: '1rem', fontWeight: 700, color: '#1d1d1f' }}>Vendor Names</Typography>
         <Typography sx={{ fontSize: '0.82rem', color: '#6e6e73', mt: 0.25 }}>
-          Pre-approved vendor names, tagged with their service type and entity type.
+          Pre-approved vendor names. Service types and entity type are chosen on each vendor record.
           To use a vendor as a CSR partner, add it on the CSR Partners page.
         </Typography>
       </Box>
@@ -376,7 +361,7 @@ function VendorNamePanel({ items, onSave, onUpdate, serviceTypes, entityTypes })
             size="small" fullWidth
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Filter by name or service type"
+            placeholder="Filter by name"
             sx={{ ...fieldSx, mb: 1.5 }}
             slotProps={{ htmlInput: { 'aria-label': 'Filter vendor names' } }}
           />
@@ -391,47 +376,25 @@ function VendorNamePanel({ items, onSave, onUpdate, serviceTypes, entityTypes })
               <Box key={item.id}>
                 {editingId === item.id ? (
                   /* Edit mode */
-                  <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, p: 2, border: '1px solid #e0e0e0', borderRadius: '12px', bgcolor: '#fafafa' }}>
-                    <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 1.5 }}>
-                      <FormControl fullWidth size="small">
-                        <Typography variant="caption" sx={{ fontWeight: 600, color: '#64748b', fontSize: '0.72rem', mb: 0.5 }}>Service Type</Typography>
-                        <Select value={editServiceType} onChange={(e) => { setEditServiceType(e.target.value); setDupeError(''); }}
-                          displayEmpty renderValue={(v) => v || <em style={{ color: '#5A6B82' }}>Any</em>}
-                          sx={selectSx} MenuProps={menuMaxH}>
-                          <MenuItem value=""><em>Any</em></MenuItem>
-                          {serviceTypes.map(t => <MenuItem key={t} value={t}>{t}</MenuItem>)}
-                        </Select>
-                      </FormControl>
-                      <FormControl fullWidth size="small">
-                        <Typography variant="caption" sx={{ fontWeight: 600, color: '#64748b', fontSize: '0.72rem', mb: 0.5 }}>Entity Type</Typography>
-                        <Select value={editEntityType} onChange={(e) => { setEditEntityType(e.target.value); setDupeError(''); }}
-                          displayEmpty renderValue={(v) => v || <em style={{ color: '#5A6B82' }}>Any</em>}
-                          sx={selectSx} MenuProps={menuMaxH}>
-                          <MenuItem value=""><em>Any</em></MenuItem>
-                          {entityTypes.map(t => <MenuItem key={t} value={t}>{t}</MenuItem>)}
-                        </Select>
-                      </FormControl>
-                    </Box>
-                    <Box sx={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: 1.5, alignItems: 'flex-start' }}>
-                      <TextField size="small" fullWidth value={editName}
-                        onChange={(e) => { setEditName(e.target.value); setDupeError(''); }}
-                        placeholder="Vendor name" sx={fieldSx} autoFocus
-                        onKeyDown={(e) => { if (e.key === 'Enter') handleSaveEdit(); if (e.key === 'Escape') handleCancelEdit(); }} />
-                      <Stack direction="row" spacing={0.5}>
-                        <Tooltip title="Save">
-                          <IconButton size="small" onClick={handleSaveEdit}
-                            sx={{ color: '#22c55e', '&:hover': { bgcolor: '#f0fdf4' } }}>
-                            <CheckIcon sx={{ fontSize: 18 }} />
-                          </IconButton>
-                        </Tooltip>
-                        <Tooltip title="Cancel">
-                          <IconButton size="small" onClick={handleCancelEdit}
-                            sx={{ color: '#5A6B82', '&:hover': { bgcolor: '#f5f5f7' } }}>
-                            <CloseIcon sx={{ fontSize: 18 }} />
-                          </IconButton>
-                        </Tooltip>
-                      </Stack>
-                    </Box>
+                  <Box sx={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: 1.5, alignItems: 'flex-start' }}>
+                    <TextField size="small" fullWidth value={editName}
+                      onChange={(e) => { setEditName(e.target.value); setDupeError(''); }}
+                      placeholder="Vendor name" sx={fieldSx} autoFocus
+                      onKeyDown={(e) => { if (e.key === 'Enter') handleSaveEdit(); if (e.key === 'Escape') handleCancelEdit(); }} />
+                    <Stack direction="row" spacing={0.5}>
+                      <Tooltip title="Save">
+                        <IconButton size="small" onClick={handleSaveEdit}
+                          sx={{ color: '#22c55e', '&:hover': { bgcolor: '#f0fdf4' } }}>
+                          <CheckIcon sx={{ fontSize: 18 }} />
+                        </IconButton>
+                      </Tooltip>
+                      <Tooltip title="Cancel">
+                        <IconButton size="small" onClick={handleCancelEdit}
+                          sx={{ color: '#5A6B82', '&:hover': { bgcolor: '#f5f5f7' } }}>
+                          <CloseIcon sx={{ fontSize: 18 }} />
+                        </IconButton>
+                      </Tooltip>
+                    </Stack>
                   </Box>
                 ) : (
                   /* Display mode */
@@ -442,20 +405,6 @@ function VendorNamePanel({ items, onSave, onUpdate, serviceTypes, entityTypes })
                       <Typography sx={{ fontSize: '0.95rem', fontWeight: 600, color: '#1d1d1f' }}>
                         {item.name}
                       </Typography>
-                      <Stack direction="row" spacing={0.75} sx={{ mt: 0.5, flexWrap: 'wrap' }}>
-                        {item.serviceType && (
-                          <Chip label={item.serviceType} size="small"
-                            sx={{ fontSize: '0.68rem', fontWeight: 600, height: 22, bgcolor: '#ede9fe', color: '#7c3aed' }} />
-                        )}
-                        {item.entityType && (
-                          <Chip label={item.entityType} size="small"
-                            sx={{ fontSize: '0.68rem', fontWeight: 600, height: 22, bgcolor: '#fef3c7', color: '#b45309' }} />
-                        )}
-                        {!item.serviceType && !item.entityType && (
-                          <Chip label="Any type" size="small"
-                            sx={{ fontSize: '0.68rem', height: 22, bgcolor: '#f1f5f9', color: '#5A6B82' }} />
-                        )}
-                      </Stack>
                     </Box>
                     <Stack direction="row" spacing={0.5} sx={{ flexShrink: 0, ml: 1.5 }}>
                       <Tooltip title="Edit">
@@ -489,26 +438,6 @@ function VendorNamePanel({ items, onSave, onUpdate, serviceTypes, entityTypes })
         {dupeError && (
           <Alert severity="warning" sx={{ mb: 1.5, borderRadius: '12px', py: 0 }}>{dupeError}</Alert>
         )}
-        <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 1.5, mb: 1.5 }}>
-          <FormControl fullWidth size="small">
-            <Typography variant="caption" sx={{ fontWeight: 600, color: '#64748b', fontSize: '0.72rem', mb: 0.5 }}>Service Type</Typography>
-            <Select value={newServiceType} onChange={(e) => setNewServiceType(e.target.value)}
-              displayEmpty renderValue={(v) => v || <em style={{ color: '#5A6B82' }}>Any (all service types)</em>}
-              sx={{ borderRadius: '12px', fontSize: '0.85rem' }} MenuProps={menuMaxH}>
-              <MenuItem value=""><em>Any (all service types)</em></MenuItem>
-              {serviceTypes.map(t => <MenuItem key={t} value={t}>{t}</MenuItem>)}
-            </Select>
-          </FormControl>
-          <FormControl fullWidth size="small">
-            <Typography variant="caption" sx={{ fontWeight: 600, color: '#64748b', fontSize: '0.72rem', mb: 0.5 }}>Entity Type</Typography>
-            <Select value={newEntityType} onChange={(e) => setNewEntityType(e.target.value)}
-              displayEmpty renderValue={(v) => v || <em style={{ color: '#5A6B82' }}>Any (all entity types)</em>}
-              sx={{ borderRadius: '12px', fontSize: '0.85rem' }} MenuProps={menuMaxH}>
-              <MenuItem value=""><em>Any (all entity types)</em></MenuItem>
-              {entityTypes.map(t => <MenuItem key={t} value={t}>{t}</MenuItem>)}
-            </Select>
-          </FormControl>
-        </Box>
         <Box sx={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: 1.5, alignItems: 'flex-start' }}>
           <TextField size="small" fullWidth value={newName}
             onChange={(e) => { setNewName(e.target.value); setDupeError(''); }}
@@ -903,7 +832,9 @@ export default function AdminPage() {
         entity_type: 'entity type',
         partner_category: 'partner category',
       }[category] || category;
-      setRenameInfo(`Renamed ${noun} "${oldName}" to "${newName}". Updated ${c.vendors || 0} vendor(s).`);
+      const parts = [`${c.vendors || 0} vendor(s)`];
+      if (c.workOrders) parts.push(`${c.workOrders} work order(s)`);
+      setRenameInfo(`Renamed ${noun} "${oldName}" to "${newName}". Updated ${parts.join(', ')}.`);
       await refreshAllFromAPI();
       setState(getState());
     } catch (err) {
@@ -932,14 +863,13 @@ export default function AdminPage() {
     }
   };
 
-  // A saved vendor name is edited in place by id, so a rename or a change of
-  // service type changes that row instead of adding a second one. This is how
-  // an entry becomes (or stops being) a CSR partner.
-  const handleVendorNameUpdate = async (item, { name, serviceType, entityType }) => {
+  // A saved vendor name is edited in place by id so FK references (e.g. CSR partners)
+  // follow the rename instead of creating a second row.
+  const handleVendorNameUpdate = async (item, { name }) => {
     setSaveError(''); setRenameInfo('');
     try {
       await configAPI.update(item.id, {
-        category: 'vendor_name', value: name, serviceType, entityType, isActive: true,
+        category: 'vendor_name', value: name, isActive: true,
       });
       await refreshAllFromAPI();
       setVendorNames(getVendorNames());
@@ -1117,8 +1047,6 @@ export default function AdminPage() {
               items={vendorNames}
               onSave={handleSave('vendorNames', setVendorNames, getVendorNames)}
               onUpdate={handleVendorNameUpdate}
-              serviceTypes={vendorTypes.map(v => v.name)}
-              entityTypes={entityTypes.map(v => v.name)}
             />
           </SectionGroup>
 

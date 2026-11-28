@@ -108,6 +108,20 @@ function WorkOrderDetailView({ open, onClose, workOrder, onEdit }) {
 
       <DialogContent sx={{ pt: 2.5 }}>
 
+        {/* Service Type */}
+        {(wo.serviceType || wo.vendorType) && (
+          <>
+            <Typography sx={labelSx}>Service Type</Typography>
+            <Box sx={sectionSx}>
+              <Chip
+                label={wo.serviceType || wo.vendorType}
+                size="small"
+                sx={{ fontWeight: 600, bgcolor: '#eef2ff', color: '#4338ca', border: '1px solid #c7d2fe' }}
+              />
+            </Box>
+          </>
+        )}
+
         {/* Project / City */}
         {(wo.projectRef || wo.projectCity) && (
           <>

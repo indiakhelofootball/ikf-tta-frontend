@@ -58,9 +58,9 @@ function WorkOrderCard({ workOrder, onView, onEdit, onDelete, onRaisePayment, on
             <Typography variant="body1" fontWeight={700} sx={{ color: '#1e293b', mt: 0.25 }}>
               {workOrder.vendorName}
             </Typography>
-            {(workOrder.vendorType || workOrder.companyType) && (
+            {((workOrder.serviceType || workOrder.vendorType) || workOrder.companyType) && (
               <Typography variant="caption" sx={{ color: '#5A6B82', display: 'block' }}>
-                {workOrder.vendorType}
+                {workOrder.serviceType || workOrder.vendorType}
                 {workOrder.companyType ? ` · ${workOrder.companyType}` : ''}
               </Typography>
             )}

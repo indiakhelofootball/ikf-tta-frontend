@@ -25,7 +25,7 @@ import AdminPage from './AdminPage';
 let vendorNameRows;
 
 beforeEach(() => {
-  vendorNameRows = [{ id: 57, value: 'A1 Classes', comment: '', serviceType: 'Printing', entityType: '' }];
+  vendorNameRows = [{ id: 57, value: 'A1 Classes', comment: '' }];
   configAPI.getByCategory.mockImplementation((category) => {
     if (category === 'vendor_name') return Promise.resolve(vendorNameRows);
     if (category === 'service_type') {
@@ -46,14 +46,13 @@ afterEach(() => {
 
 const vendorPanel = () => screen.getByText('Vendor Names').closest('.MuiPaper-root');
 
-async function editA1ToPartner() {
+async function renameA1() {
   render(<AdminPage />);
   await waitFor(() => expect(within(vendorPanel()).getByText('A1 Classes')).toBeInTheDocument());
 
   fireEvent.click(within(vendorPanel()).getByLabelText('Edit'));
-  // The edit row's Service Type is the panel's first select.
-  fireEvent.mouseDown(within(vendorPanel()).getAllByRole('combobox')[0]);
-  fireEvent.click(await screen.findByRole('option', { name: 'Partner' }));
+  const input = within(vendorPanel()).getByDisplayValue('A1 Classes');
+  fireEvent.change(input, { target: { value: 'A1 Classes Pvt Ltd' } });
   fireEvent.click(within(vendorPanel()).getByLabelText('Save'));
 }
 
@@ -65,35 +64,34 @@ test('the panel tells admins a vendor becomes a CSR partner on the CSR Partners 
 
 test('editing a saved vendor name updates that row in place, not through the bulk save', async () => {
   configAPI.update.mockImplementation(() => {
-    vendorNameRows = [{ ...vendorNameRows[0], serviceType: 'Partner' }];
+    vendorNameRows = [{ ...vendorNameRows[0], value: 'A1 Classes Pvt Ltd' }];
     return Promise.resolve({});
   });
 
-  await editA1ToPartner();
+  await renameA1();
 
   await waitFor(() => expect(configAPI.update).toHaveBeenCalledWith(57, {
-    category: 'vendor_name', value: 'A1 Classes', serviceType: 'Partner', entityType: '', isActive: true,
+    category: 'vendor_name', value: 'A1 Classes Pvt Ltd', isActive: true,
   }));
   expect(configAPI.bulk).not.toHaveBeenCalled();
   expect(configAPI.delete).not.toHaveBeenCalled();
-  await waitFor(() => expect(within(vendorPanel()).getByText('Partner')).toBeInTheDocument());
+  await waitFor(() => expect(within(vendorPanel()).getByText('A1 Classes Pvt Ltd')).toBeInTheDocument());
 });
 
 test('a refused update shows the server message and keeps the saved row', async () => {
-  configAPI.update.mockRejectedValue(new Error('value: "A1 Classes" already exists in vendor_name.'));
+  configAPI.update.mockRejectedValue(new Error('value: "A1 Classes Pvt Ltd" already exists in vendor_name.'));
 
-  await editA1ToPartner();
+  await renameA1();
 
-  expect(await screen.findByText('value: "A1 Classes" already exists in vendor_name.')).toBeInTheDocument();
+  expect(await screen.findByText('value: "A1 Classes Pvt Ltd" already exists in vendor_name.')).toBeInTheDocument();
   expect(within(vendorPanel()).getByText('A1 Classes')).toBeInTheDocument();
-  expect(within(vendorPanel()).getByText('Printing')).toBeInTheDocument();
   expect(configAPI.bulk).not.toHaveBeenCalled();
 });
 
-test('the filter box narrows the vendor names by name or service type', async () => {
+test('the filter box narrows the vendor names by name', async () => {
   vendorNameRows = [
-    { id: 57, value: 'A1 Classes', comment: '', serviceType: 'Printing', entityType: '' },
-    { id: 58, value: 'Bright Lens', comment: '', serviceType: 'Photography', entityType: '' },
+    { id: 57, value: 'A1 Classes', comment: '' },
+    { id: 58, value: 'Bright Lens', comment: '' },
   ];
   render(<AdminPage />);
   await waitFor(() => expect(within(vendorPanel()).getByText('Bright Lens')).toBeInTheDocument());
@@ -102,10 +100,6 @@ test('the filter box narrows the vendor names by name or service type', async ()
   fireEvent.change(filter, { target: { value: 'bright' } });
   expect(within(vendorPanel()).getByText('Bright Lens')).toBeInTheDocument();
   expect(within(vendorPanel()).queryByText('A1 Classes')).not.toBeInTheDocument();
-
-  fireEvent.change(filter, { target: { value: 'printing' } });
-  expect(within(vendorPanel()).getByText('A1 Classes')).toBeInTheDocument();
-  expect(within(vendorPanel()).queryByText('Bright Lens')).not.toBeInTheDocument();
 
   fireEvent.change(filter, { target: { value: 'zzz' } });
   expect(within(vendorPanel()).getByText('Nothing matches this filter.')).toBeInTheDocument();

@@ -46,21 +46,27 @@ function VendorCard({ vendor, onEdit, onViewDetails, onDelete, onViewStatement }
           {vendor.vendorName}
         </Typography>
 
-        {/* Vendor Type */}
-        <Chip
-          label={vendor.vendorType}
-          size="small"
-          variant="outlined"
-          sx={{
-            alignSelf: 'flex-start',
-            mb: 2,
-            fontWeight: 500,
-            fontSize: '0.8rem',
-            borderColor: '#5B63D3',
-            color: '#5B63D3',
-            height: 26,
-          }}
-        />
+        {/* Vendor Service Types */}
+        <Stack direction="row" spacing={0.75} flexWrap="wrap" useFlexGap sx={{ mb: 2 }}>
+          {(Array.isArray(vendor.serviceTypes) && vendor.serviceTypes.length > 0
+            ? vendor.serviceTypes
+            : (vendor.vendorType ? [vendor.vendorType] : [])
+          ).map((st) => (
+            <Chip
+              key={st}
+              label={st}
+              size="small"
+              variant="outlined"
+              sx={{
+                fontWeight: 500,
+                fontSize: '0.8rem',
+                borderColor: '#5B63D3',
+                color: '#5B63D3',
+                height: 26,
+              }}
+            />
+          ))}
+        </Stack>
 
         {vendor.entityName && (
           <Typography variant="caption" sx={{ color: '#5A6B82', display: 'block', mb: 1.5, mt: -1 }}>

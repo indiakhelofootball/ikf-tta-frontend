@@ -81,13 +81,21 @@ function VendorDetailView({ open, onClose, vendor, onEdit }) {
               <Typography variant="body2" fontWeight={600} sx={valueSx}>{vendor.vendorName}</Typography>
             </Grid>
             <Grid item xs={6}>
-              <Typography variant="caption" sx={captionSx}>Service Type</Typography>
-              <Chip
-                label={vendor.vendorType || 'N/A'}
-                size="small"
-                variant="outlined"
-                sx={{ fontWeight: 500, borderColor: '#5B63D3', color: '#5B63D3', mt: 0.25 }}
-              />
+              <Typography variant="caption" sx={captionSx}>Service Types</Typography>
+              <Stack direction="row" spacing={0.75} flexWrap="wrap" useFlexGap sx={{ mt: 0.25 }}>
+                {(Array.isArray(vendor.serviceTypes) && vendor.serviceTypes.length > 0
+                  ? vendor.serviceTypes
+                  : [vendor.vendorType || 'N/A']
+                ).map((st) => (
+                  <Chip
+                    key={st}
+                    label={st}
+                    size="small"
+                    variant="outlined"
+                    sx={{ fontWeight: 500, borderColor: '#5B63D3', color: '#5B63D3' }}
+                  />
+                ))}
+              </Stack>
             </Grid>
             {vendor.companyType && (
               <Grid item xs={6}>
