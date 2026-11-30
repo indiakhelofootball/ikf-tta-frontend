@@ -1,9 +1,10 @@
 // D-021: a CSR partner is a vendor picked from the TTA Admin vendor-name list,
-// never typed, plus a partner type. The vendor is fixed once the partner
-// exists; only the type and active state change. Address, PAN and bank stay
+// never typed, plus its partner types. The vendor is fixed once the partner
+// exists; only the types and active state change. Address, PAN and bank stay
 // on the TTA vendor record.
-// D-022: a partner may also point at the TTA vendor record it is paid through.
-// That link is optional and read-only towards TTA; payments stay in TTA.
+// D-039: CSR never chooses which TTA vendor record a partner is. An admin links
+// the record to the vendor name in TTA; CSR only shows what that link reads.
+// A partner may have several partner types, at least one.
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 
@@ -11,11 +12,12 @@ import { csrAPI } from '../../services/api';
 import { getPartnerCategories } from '../../utils/adminStorage';
 import useConfigVersion from '../../hooks/useConfigVersion';
 import CSRCombobox from './CSRCombobox';
+import PartnerTTASummary from './PartnerTTASummary';
 import '../../styles/csrDesign.css';
 
 const VENDOR_HELP = 'Added in Admin > Vendor Names, by an admin.';
 const CATEGORY_HELP = 'Added in Admin > CSR > CSR Partner Types, by an admin.';
-const RECORD_HELP = 'Only needed if this partner is paid through TTA. Set it up under TTA Vendors (PAN required).';
+const REMOVED = ' (removed in TTA)';
 
 const fieldError = (data, key) => {
   const v = data?.[key];
@@ -23,13 +25,7 @@ const fieldError = (data, key) => {
   return Array.isArray(v) ? v[0] : String(v);
 };
 
-const vendorLabel = (v) => (v.serviceType ? `${v.name} · ${v.serviceType}` : v.name);
-
-const vendorRecordLabel = (r) => [
-  r.name || `#${r.id}`,
-  r.vendorType,
-  [r.city, r.state].filter(Boolean).join(', '),
-].filter(Boolean).join(' · ');
+const sameId = (a, b) => String(a) === String(b);
 
 export default function CSRPartnerFormPage() {
   const { id } = useParams();
@@ -38,9 +34,7 @@ export default function CSRPartnerFormPage() {
 
   const [partner, setPartner] = useState(null);
   const [vendorOptions, setVendorOptions] = useState([]);
-  const [form, setForm] = useState({ vendorNameId: '', vendorId: '', partnerCategoryId: '', isActive: true });
-  const [vendorRecords, setVendorRecords] = useState([]);
-  const [recordsState, setRecordsState] = useState('idle');
+  const [form, setForm] = useState({ vendorNameId: '', partnerCategoryIds: [], isActive: true });
   const [errors, setErrors] = useState({});
   const [saveError, setSaveError] = useState('');
   const [loading, setLoading] = useState(true);
@@ -61,10 +55,12 @@ export default function CSRPartnerFormPage() {
         if (cancelled) return;
         if (isEdit) {
           setPartner(data);
+          let held = [];
+          if (Array.isArray(data.partnerCategoryIds)) held = data.partnerCategoryIds;
+          else if (data.partnerCategoryId != null) held = [data.partnerCategoryId];
           setForm({
             vendorNameId: data.vendorNameId ?? '',
-            vendorId: data.vendorId ?? '',
-            partnerCategoryId: data.partnerCategoryId ?? '',
+            partnerCategoryIds: held,
             isActive: data.isActive !== false,
           });
         } else {
@@ -80,80 +76,57 @@ export default function CSRPartnerFormPage() {
     return () => { cancelled = true; };
   }, [id, isEdit]);
 
-  useEffect(() => {
-    const vendorNameId = form.vendorNameId;
-    if (vendorNameId === '') {
-      setVendorRecords([]);
-      setRecordsState('idle');
-      return undefined;
-    }
-    let cancelled = false;
-    setRecordsState('loading');
-    csrAPI.partnerRecords.vendorRecords(vendorNameId)
-      .then((data) => {
-        if (cancelled) return;
-        setVendorRecords(Array.isArray(data) ? data : data?.results || []);
-        setRecordsState('ready');
-      })
-      .catch(() => {
-        if (cancelled) return;
-        setVendorRecords([]);
-        setRecordsState('failed');
-      });
-    return () => { cancelled = true; };
-  }, [form.vendorNameId]);
-
-  // A linked record that no longer matches the name list stays visible as
-  // itself, so the select does not show "not set up" while the link holds.
-  const recordOptions = useMemo(() => {
-    const heldId = partner?.vendorId;
-    if (heldId == null || vendorRecords.some((r) => String(r.id) === String(heldId))) return vendorRecords;
-    return [...vendorRecords, partner.vendorRecord || { id: heldId }];
-  }, [vendorRecords, partner]);
-
   const vendorChoices = useMemo(() => [...vendorOptions]
     .sort((a, b) => (a.name || '').localeCompare(b.name || ''))
-    .map((v) => ({ id: v.id, label: vendorLabel(v) })), [vendorOptions]);
+    .map((v) => ({ id: v.id, label: v.name })), [vendorOptions]);
 
-  const recordChoices = useMemo(
-    () => recordOptions.map((r) => ({ id: r.id, label: vendorRecordLabel(r) })),
-    [recordOptions],
-  );
-
-  const categoryChoices = useMemo(
-    () => partnerCategories.map((c) => ({ id: c.id, label: c.name })),
-    [partnerCategories],
-  );
-
-  const setValue = (k) => (value) => {
-    setForm((f) => ({ ...f, [k]: value }));
-    setErrors((errs) => ({ ...errs, [k]: '' }));
-  };
-
-  const setActive = (e) => setValue('isActive')(e.target.checked);
+  // Active Admin types are offered. A type this partner already holds that
+  // Admin has since removed stays listed, marked, so an edit does not silently
+  // drop it; new partners cannot pick it.
+  const categoryChoices = useMemo(() => {
+    const active = partnerCategories.map((c) => ({ id: c.id, label: c.name }));
+    const heldIds = Array.isArray(partner?.partnerCategoryIds) ? partner.partnerCategoryIds : [];
+    const heldNames = Array.isArray(partner?.partnerCategoryNames) ? partner.partnerCategoryNames : [];
+    const removed = heldIds
+      .map((cid, i) => ({ cid, name: heldNames[i] }))
+      .filter(({ cid }) => !active.some((c) => sameId(c.id, cid)))
+      .map(({ cid, name }) => {
+        const base = name || `#${cid}`;
+        return { id: cid, label: base.endsWith(REMOVED) ? base : `${base}${REMOVED}` };
+      });
+    return [...active, ...removed];
+  }, [partnerCategories, partner]);
 
   const pickVendor = (value) => {
-    setForm((f) => ({ ...f, vendorNameId: value, vendorId: '' }));
-    setErrors((errs) => ({ ...errs, vendorNameId: '', vendorId: '' }));
+    setForm((f) => ({ ...f, vendorNameId: value }));
+    setErrors((errs) => ({ ...errs, vendorNameId: '' }));
   };
+
+  const toggleCategory = (cid) => {
+    setForm((f) => ({
+      ...f,
+      partnerCategoryIds: f.partnerCategoryIds.some((v) => sameId(v, cid))
+        ? f.partnerCategoryIds.filter((v) => !sameId(v, cid))
+        : [...f.partnerCategoryIds, cid],
+    }));
+    setErrors((errs) => ({ ...errs, partnerCategoryIds: '' }));
+  };
+
+  const setActive = (e) => setForm((f) => ({ ...f, isActive: e.target.checked }));
 
   const back = () => navigate(isEdit ? `/csr/partners/${id}` : '/csr/partners');
 
-  const noVendors = !isEdit && vendorOptions.length === 0;
-  const blockedNoVendors = noVendors;
+  const blockedNoVendors = !isEdit && vendorOptions.length === 0;
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     const next = {};
     if (!isEdit && form.vendorNameId === '') next.vendorNameId = 'Pick a vendor.';
-    if (form.partnerCategoryId === '') next.partnerCategoryId = 'Pick a partner type.';
+    if (form.partnerCategoryIds.length === 0) next.partnerCategoryIds = 'Pick at least one partner type.';
     setErrors(next);
     if (Object.keys(next).length) return;
 
-    const body = {
-      partnerCategoryId: Number(form.partnerCategoryId),
-      vendorId: form.vendorId === '' ? null : Number(form.vendorId),
-    };
+    const body = { partnerCategoryIds: form.partnerCategoryIds.map(Number) };
     if (isEdit) body.isActive = form.isActive;
     else body.vendorNameId = Number(form.vendorNameId);
 
@@ -168,8 +141,7 @@ export default function CSRPartnerFormPage() {
       const data = err?.response?.data;
       const fields = {
         vendorNameId: fieldError(data, 'vendorNameId'),
-        vendorId: fieldError(data, 'vendorId'),
-        partnerCategoryId: fieldError(data, 'partnerCategoryId'),
+        partnerCategoryIds: fieldError(data, 'partnerCategoryIds') || fieldError(data, 'partnerCategoryId'),
       };
       setErrors(fields);
       if (!Object.values(fields).some(Boolean)) {
@@ -178,11 +150,6 @@ export default function CSRPartnerFormPage() {
       setSaving(false);
     }
   };
-
-  let recordHelp = RECORD_HELP;
-  if (recordsState === 'loading') recordHelp = 'Loading TTA vendor records…';
-  else if (recordsState === 'failed') recordHelp = 'The TTA vendor records could not be loaded. Try again in a moment.';
-  else if (recordOptions.length === 0) recordHelp = `No vendor record with this name in TTA yet. ${RECORD_HELP}`;
 
   const vendorHelp = blockedNoVendors ? `No vendor names left to pick. ${VENDOR_HELP}` : VENDOR_HELP;
   const categoryHelp = partnerCategories.length === 0 ? `No partner types yet. ${CATEGORY_HELP}` : CATEGORY_HELP;
@@ -234,7 +201,7 @@ export default function CSRPartnerFormPage() {
             {isEdit ? (
               <input
                 id="p-vendor" type="text" readOnly
-                value={partner ? vendorLabel(partner) : ''}
+                value={partner?.name || ''}
                 aria-describedby="p-vendor-help"
               />
             ) : (
@@ -255,42 +222,30 @@ export default function CSRPartnerFormPage() {
             </p>
           </div>
 
-          {form.vendorNameId !== '' && (
-            <div className="pform-field">
-              <label htmlFor="p-vendor-record">TTA vendor record</label>
-              <CSRCombobox
-                id="p-vendor-record"
-                value={form.vendorId}
-                options={recordChoices}
-                onChange={setValue('vendorId')}
-                placeholder="Not set up in TTA yet"
-                emptyText="No vendor record matches."
-                disabled={recordsState === 'loading'}
-                aria-invalid={Boolean(errors.vendorId)}
-                aria-describedby="p-vendor-record-help"
-              />
-              <p id="p-vendor-record-help" className={`pform-help${errors.vendorId ? ' bad' : ''}`}>
-                {errors.vendorId || recordHelp}
-              </p>
-            </div>
-          )}
-
-          <div className="pform-field">
-            <label htmlFor="p-category">Partner type <span className="pform-req" aria-hidden="true">*</span></label>
-            <CSRCombobox
-              id="p-category"
-              value={form.partnerCategoryId}
-              options={categoryChoices}
-              onChange={setValue('partnerCategoryId')}
-              placeholder="Search partner types"
-              emptyText="No partner type matches."
-              aria-invalid={Boolean(errors.partnerCategoryId)}
-              aria-describedby="p-category-help"
-            />
-            <p id="p-category-help" className={`pform-help${errors.partnerCategoryId ? ' bad' : ''}`}>
-              {errors.partnerCategoryId || categoryHelp}
+          <fieldset
+            className="pform-field"
+            aria-describedby="p-category-help"
+            aria-invalid={errors.partnerCategoryIds ? true : undefined}
+          >
+            <legend>Partner types <span className="pform-req" aria-hidden="true">*</span></legend>
+            {categoryChoices.length > 0 && (
+              <div className="pform-cities">
+                {categoryChoices.map((c) => (
+                  <label key={c.id} className="chk">
+                    <input
+                      type="checkbox"
+                      checked={form.partnerCategoryIds.some((v) => sameId(v, c.id))}
+                      onChange={() => toggleCategory(c.id)}
+                    />
+                    {c.label}
+                  </label>
+                ))}
+              </div>
+            )}
+            <p id="p-category-help" className={`pform-help${errors.partnerCategoryIds ? ' bad' : ''}`}>
+              {errors.partnerCategoryIds || categoryHelp}
             </p>
-          </div>
+          </fieldset>
 
           {isEdit && (
             <div className="pform-field">
@@ -302,6 +257,8 @@ export default function CSRPartnerFormPage() {
             </div>
           )}
         </section>
+
+        {isEdit && <PartnerTTASummary record={partner?.vendorRecord || null} headingId="p-tta-h" />}
 
         {saveError ? <p className="pform-error" role="alert">{saveError}</p> : null}
 

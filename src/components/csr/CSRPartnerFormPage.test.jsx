@@ -51,26 +51,17 @@ const pick = async (label, name) => {
   await userEvent.click(await screen.findByRole('option', { name }));
 };
 
-const openList = async (label) => {
-  const input = screen.getByRole('combobox', { name: label });
-  await userEvent.clear(input);
-  await userEvent.click(input);
-};
-
 const NAME = /^partner name/i;
-const TYPE = /partner type/i;
+const TYPES = /partner types/i;
 const RECORD = /tta vendor record/i;
-const RECORD_HELP = 'Only needed if this partner is paid through TTA. Set it up under TTA Vendors (PAN required).';
+const NOT_SET_UP = 'Not set up in TTA yet. An admin links it in TTA Vendors.';
 
 const VENDORS = [
   { id: 31, name: 'A1 Classes', serviceType: 'Coaching' },
   { id: 32, name: 'Kick Academy', serviceType: 'Partner' },
 ];
 
-const RECORDS = [
-  { id: 301, name: 'A1 Classes', vendorType: 'Coaching', city: 'Pune', state: 'Maharashtra' },
-  { id: 302, name: 'A1 Classes', vendorType: '', city: '', state: 'Goa' },
-];
+const typeBox = (name) => within(screen.getByRole('group', { name: TYPES })).getByRole('checkbox', { name });
 
 const fieldErr = (data) => {
   const err = new Error('vendorNameId: This vendor is already a CSR partner.');
@@ -89,45 +80,87 @@ beforeEach(() => {
 });
 
 describe('adding a partner', () => {
-  test('one search-as-you-type picker; vendors read "Name · service type"', async () => {
+  test('one search-as-you-type picker; vendors read as the bare name, no service type', async () => {
     render(<CSRPartnerFormPage />);
     await screen.findByRole('combobox', { name: NAME });
     expect(screen.queryByRole('searchbox')).not.toBeInTheDocument();
-    await userEvent.type(screen.getByRole('combobox', { name: NAME }), 'coach');
+    await userEvent.type(screen.getByRole('combobox', { name: NAME }), 'a');
     expect(within(screen.getByRole('listbox')).getAllByRole('option').map((o) => o.textContent))
-      .toEqual(['A1 Classes · Coaching']);
+      .toEqual(['A1 Classes', 'Kick Academy']);
+    expect(screen.queryByText(/Coaching/)).not.toBeInTheDocument();
   });
 
   test('help names the exact Admin lists, never "ask an admin"', async () => {
     render(<CSRPartnerFormPage />);
     await screen.findByRole('combobox', { name: NAME });
     expect(screen.getByRole('combobox', { name: NAME })).toHaveAccessibleDescription('Added in Admin > Vendor Names, by an admin.');
-    expect(screen.getByRole('combobox', { name: TYPE }))
+    expect(screen.getByRole('group', { name: TYPES }))
       .toHaveAccessibleDescription('Added in Admin > CSR > CSR Partner Types, by an admin.');
     expect(screen.queryByText(/ask an admin/i)).not.toBeInTheDocument();
   });
 
-  test('saves the picked vendor and type, with no address, then opens the partner', async () => {
+  test('D-039: no TTA vendor record picker and no vendor-records call, before or after a pick', async () => {
     csrAPI.partnerRecords.create.mockResolvedValue({ id: 9 });
     render(<CSRPartnerFormPage />);
     await screen.findByRole('combobox', { name: NAME });
-    await pick(NAME, 'A1 Classes · Coaching');
-    await pick(TYPE, 'Life Skills');
+    expect(screen.queryByLabelText(RECORD)).not.toBeInTheDocument();
+    await pick(NAME, 'A1 Classes');
+    await userEvent.click(typeBox('Life Skills'));
+    expect(screen.queryByLabelText(RECORD)).not.toBeInTheDocument();
+    expect(screen.queryByRole('combobox', { name: RECORD })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /save/i }));
+    await waitFor(() => expect(csrAPI.partnerRecords.create).toHaveBeenCalled());
+    expect(csrAPI.partnerRecords.vendorRecords).not.toHaveBeenCalled();
+    expect(csrAPI.partnerRecords.create.mock.calls[0][0]).not.toHaveProperty('vendorId');
+  });
+
+  test('every active partner type is offered as a checkbox, none ticked', async () => {
+    render(<CSRPartnerFormPage />);
+    await screen.findByRole('combobox', { name: NAME });
+    const boxes = within(screen.getByRole('group', { name: TYPES })).getAllByRole('checkbox');
+    expect(boxes).toHaveLength(2);
+    expect(boxes[0]).toHaveAccessibleName('Life Skills');
+    expect(boxes[1]).toHaveAccessibleName('Player Development');
+    boxes.forEach((b) => expect(b).not.toBeChecked());
+  });
+
+  test('saves the picked vendor and every ticked type as partnerCategoryIds, then opens the partner', async () => {
+    csrAPI.partnerRecords.create.mockResolvedValue({ id: 9 });
+    render(<CSRPartnerFormPage />);
+    await screen.findByRole('combobox', { name: NAME });
+    await pick(NAME, 'A1 Classes');
+    await userEvent.click(typeBox('Life Skills'));
+    await userEvent.click(typeBox('Player Development'));
     expect(screen.queryByLabelText(/address/i)).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: /save/i }));
 
     await waitFor(() => expect(csrAPI.partnerRecords.create).toHaveBeenCalledWith({
-      vendorNameId: 31, partnerCategoryId: 7, vendorId: null,
+      vendorNameId: 31, partnerCategoryIds: [7, 8],
     }));
     expect(mockNavigate).toHaveBeenCalledWith('/csr/partners/9', expect.anything());
   });
 
-  test('partner type is required before anything is sent', async () => {
+  test('unticking a type drops it from what is sent', async () => {
+    csrAPI.partnerRecords.create.mockResolvedValue({ id: 9 });
     render(<CSRPartnerFormPage />);
     await screen.findByRole('combobox', { name: NAME });
-    await pick(NAME, 'A1 Classes · Coaching');
+    await pick(NAME, 'A1 Classes');
+    await userEvent.click(typeBox('Life Skills'));
+    await userEvent.click(typeBox('Player Development'));
+    await userEvent.click(typeBox('Life Skills'));
     await userEvent.click(screen.getByRole('button', { name: /save/i }));
-    expect(await screen.findByText('Pick a partner type.')).toBeInTheDocument();
+    await waitFor(() => expect(csrAPI.partnerRecords.create).toHaveBeenCalledWith({
+      vendorNameId: 31, partnerCategoryIds: [8],
+    }));
+  });
+
+  test('at least one partner type is required before anything is sent', async () => {
+    render(<CSRPartnerFormPage />);
+    await screen.findByRole('combobox', { name: NAME });
+    await pick(NAME, 'A1 Classes');
+    await userEvent.click(screen.getByRole('button', { name: /save/i }));
+    expect(await screen.findByText('Pick at least one partner type.')).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: TYPES })).toHaveAttribute('aria-invalid', 'true');
     expect(csrAPI.partnerRecords.create).not.toHaveBeenCalled();
   });
 
@@ -137,92 +170,33 @@ describe('adding a partner', () => {
     );
     render(<CSRPartnerFormPage />);
     await screen.findByRole('combobox', { name: NAME });
-    await pick(NAME, 'A1 Classes · Coaching');
-    await pick(TYPE, 'Life Skills');
+    await pick(NAME, 'A1 Classes');
+    await userEvent.click(typeBox('Life Skills'));
     await userEvent.click(screen.getByRole('button', { name: /save/i }));
     const help = await screen.findByText('This vendor is already a CSR partner.');
     expect(help).toHaveAttribute('id', 'p-vendor-help');
     expect(mockNavigate).not.toHaveBeenCalled();
   });
 
-  test('no TTA vendor record select until a vendor is picked', async () => {
-    render(<CSRPartnerFormPage />);
-    await screen.findByRole('combobox', { name: NAME });
-    expect(screen.queryByLabelText(RECORD)).not.toBeInTheDocument();
-    expect(csrAPI.partnerRecords.vendorRecords).not.toHaveBeenCalled();
-  });
-
-  test('the TTA vendor records with that name are offered, and the pick is sent as vendorId', async () => {
-    csrAPI.partnerRecords.vendorRecords.mockResolvedValue(RECORDS);
-    csrAPI.partnerRecords.create.mockResolvedValue({ id: 9 });
-    render(<CSRPartnerFormPage />);
-    await screen.findByRole('combobox', { name: NAME });
-    await pick(NAME, 'A1 Classes · Coaching');
-    expect(csrAPI.partnerRecords.vendorRecords).toHaveBeenCalledWith(31);
-
-    const record = await screen.findByRole('combobox', { name: RECORD });
-    await waitFor(() => expect(record).toBeEnabled());
-    expect(record).toHaveAttribute('placeholder', 'Not set up in TTA yet');
-    await waitFor(() => expect(record).toHaveAccessibleDescription(RECORD_HELP));
-    await openList(RECORD);
-    expect(within(screen.getByRole('listbox')).getAllByRole('option').map((o) => o.textContent)).toEqual([
-      'A1 Classes · Coaching · Pune, Maharashtra',
-      'A1 Classes · Goa',
-    ]);
-    await userEvent.click(within(screen.getByRole('listbox')).getByRole('option', { name: 'A1 Classes · Goa' }));
-    await pick(TYPE, 'Life Skills');
-    await userEvent.click(screen.getByRole('button', { name: /save/i }));
-    await waitFor(() => expect(csrAPI.partnerRecords.create).toHaveBeenCalledWith({
-      vendorNameId: 31, partnerCategoryId: 7, vendorId: 302,
-    }));
-  });
-
-  test('no TTA record with that name: only the not-set-up choice, and says so', async () => {
-    render(<CSRPartnerFormPage />);
-    await screen.findByRole('combobox', { name: NAME });
-    await pick(NAME, 'A1 Classes · Coaching');
-    expect(await screen.findByText(`No vendor record with this name in TTA yet. ${RECORD_HELP}`)).toBeInTheDocument();
-    const record = screen.getByRole('combobox', { name: RECORD });
-    expect(record).toHaveValue('');
-    expect(record).toHaveAttribute('placeholder', 'Not set up in TTA yet');
-  });
-
-  test('changing the vendor reloads its records and clears the pick', async () => {
-    const kick = { id: 401, name: 'Kick Academy', vendorType: 'Partner', city: 'Delhi', state: 'Delhi' };
-    csrAPI.partnerRecords.vendorRecords.mockImplementation(
-      async (vendorNameId) => (String(vendorNameId) === '31' ? RECORDS : [kick]),
-    );
-    render(<CSRPartnerFormPage />);
-    await screen.findByRole('combobox', { name: NAME });
-    await pick(NAME, 'A1 Classes · Coaching');
-    await waitFor(() => expect(screen.getByRole('combobox', { name: RECORD })).toBeEnabled());
-    await pick(RECORD, 'A1 Classes · Coaching · Pune, Maharashtra');
-    expect(screen.getByRole('combobox', { name: RECORD })).toHaveValue('A1 Classes · Coaching · Pune, Maharashtra');
-
-    await pick(NAME, 'Kick Academy · Partner');
-    expect(screen.getByRole('combobox', { name: RECORD })).toHaveValue('');
-    await waitFor(() => expect(csrAPI.partnerRecords.vendorRecords).toHaveBeenLastCalledWith(32));
-    await waitFor(() => expect(screen.getByRole('combobox', { name: RECORD })).toBeEnabled());
-    await openList(RECORD);
-    expect(within(screen.getByRole('listbox')).getAllByRole('option').map((o) => o.textContent)).toEqual(['Kick Academy · Partner · Delhi, Delhi']);
-  });
-
-  test('a server vendorId error shows under the TTA vendor record field', async () => {
-    csrAPI.partnerRecords.vendorRecords.mockResolvedValue(RECORDS);
+  test('a server partner-type error shows under the partner types', async () => {
     csrAPI.partnerRecords.create.mockRejectedValue(
-      fieldErr({ vendorId: ['That vendor record is for B2 Classes, not A1 Classes.'] }),
+      fieldErr({ partnerCategoryIds: ['That partner type was removed in TTA Admin.'] }),
     );
     render(<CSRPartnerFormPage />);
     await screen.findByRole('combobox', { name: NAME });
-    await pick(NAME, 'A1 Classes · Coaching');
-    await waitFor(() => expect(screen.getByRole('combobox', { name: RECORD })).toBeEnabled());
-    await pick(RECORD, 'A1 Classes · Coaching · Pune, Maharashtra');
-    await pick(TYPE, 'Life Skills');
+    await pick(NAME, 'A1 Classes');
+    await userEvent.click(typeBox('Life Skills'));
     await userEvent.click(screen.getByRole('button', { name: /save/i }));
-    const help = await screen.findByText('That vendor record is for B2 Classes, not A1 Classes.');
-    expect(help).toHaveAttribute('id', 'p-vendor-record-help');
-    expect(screen.getByRole('combobox', { name: RECORD })).toHaveAttribute('aria-invalid', 'true');
+    const help = await screen.findByText('That partner type was removed in TTA Admin.');
+    expect(help).toHaveAttribute('id', 'p-category-help');
     expect(mockNavigate).not.toHaveBeenCalled();
+  });
+
+  test('a new partner shows no TTA summary: the link is read after it is saved', async () => {
+    render(<CSRPartnerFormPage />);
+    await screen.findByRole('combobox', { name: NAME });
+    await pick(NAME, 'A1 Classes');
+    expect(screen.queryByRole('heading', { name: 'From TTA' })).not.toBeInTheDocument();
   });
 
   test('no vendor left to add: says why, names the Admin list, and cannot save', async () => {
@@ -233,6 +207,14 @@ describe('adding a partner', () => {
     expect(screen.getByRole('button', { name: /save/i })).toBeDisabled();
   });
 
+  test('no partner types in Admin: says so and names the Admin list', async () => {
+    mockCategories = [];
+    render(<CSRPartnerFormPage />);
+    await screen.findByRole('combobox', { name: NAME });
+    expect(screen.getByText('No partner types yet. Added in Admin > CSR > CSR Partner Types, by an admin.')).toBeInTheDocument();
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+  });
+
   test.each([false, true])('D-037: no add row is offered, even with the Admin-lists right (%s)', async (right) => {
     mockCanEditConfig = right;
     render(<CSRPartnerFormPage />);
@@ -240,79 +222,116 @@ describe('adding a partner', () => {
     await userEvent.type(screen.getByRole('combobox', { name: NAME }), 'Star Club');
     expect(screen.getByText('No vendor name matches.')).toBeInTheDocument();
     expect(screen.queryByRole('option', { name: /^add/i })).not.toBeInTheDocument();
-    await userEvent.type(screen.getByRole('combobox', { name: TYPE }), 'Sports Science');
-    expect(screen.getByText('No partner type matches.')).toBeInTheDocument();
-    expect(screen.queryByRole('option', { name: /^add/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^add/i })).not.toBeInTheDocument();
     expect(addConfigOption).not.toHaveBeenCalled();
   });
 });
 
 describe('editing a partner', () => {
+  const PARTNER = {
+    id: 5, vendorNameId: 31, name: 'A1 Classes', serviceType: 'Coaching',
+    partnerCategoryId: 7, partnerCategoryName: 'Life Skills',
+    partnerCategoryIds: [7, 8], partnerCategoryNames: ['Life Skills', 'Player Development'],
+    isActive: true, vendorRecord: null,
+  };
+
   beforeEach(() => {
     mockParams = { id: '5' };
-    csrAPI.partnerRecords.getById.mockResolvedValue({
-      id: 5, vendorNameId: 31, name: 'A1 Classes', serviceType: 'Coaching',
-      partnerCategoryId: 7, partnerCategoryName: 'Life Skills', isActive: true,
-    });
+    csrAPI.partnerRecords.getById.mockResolvedValue(PARTNER);
   });
 
-  test('the vendor is read-only and the PATCH carries type and state', async () => {
+  test('the vendor is read-only, shows the bare name, and the PATCH carries types and state only', async () => {
     csrAPI.partnerRecords.update.mockResolvedValue({ id: 5 });
     render(<CSRPartnerFormPage />);
     const vendor = await screen.findByLabelText(NAME);
     expect(vendor).toHaveAttribute('readonly');
-    expect(vendor).toHaveValue('A1 Classes · Coaching');
+    expect(vendor).toHaveValue('A1 Classes');
+    expect(typeBox('Life Skills')).toBeChecked();
+    expect(typeBox('Player Development')).toBeChecked();
 
     await userEvent.click(screen.getByLabelText(/active/i));
     await userEvent.click(screen.getByRole('button', { name: /save/i }));
     await waitFor(() => expect(csrAPI.partnerRecords.update).toHaveBeenCalledWith('5', {
-      partnerCategoryId: 7, isActive: false, vendorId: null,
+      partnerCategoryIds: [7, 8], isActive: false,
     }));
     expect(csrAPI.partnerRecords.vendorOptions).not.toHaveBeenCalled();
+    expect(csrAPI.partnerRecords.vendorRecords).not.toHaveBeenCalled();
   });
 
-  test('the linked TTA vendor record is preselected and a change is sent', async () => {
+  test('a type removed in Admin stays ticked and marked, and is kept on save', async () => {
+    mockCategories = [{ id: 7, name: 'Life Skills' }];
     csrAPI.partnerRecords.getById.mockResolvedValue({
-      id: 5, vendorNameId: 31, name: 'A1 Classes', serviceType: 'Coaching',
-      partnerCategoryId: 7, partnerCategoryName: 'Life Skills', isActive: true,
-      vendorId: 301, vendorRecord: RECORDS[0],
+      ...PARTNER,
+      partnerCategoryNames: ['Life Skills', 'Player Development (removed in TTA)'],
     });
-    csrAPI.partnerRecords.vendorRecords.mockResolvedValue(RECORDS);
     csrAPI.partnerRecords.update.mockResolvedValue({ id: 5 });
     render(<CSRPartnerFormPage />);
-    const record = await screen.findByRole('combobox', { name: RECORD });
-    await waitFor(() => expect(record).toHaveValue('A1 Classes · Coaching · Pune, Maharashtra'));
-    expect(csrAPI.partnerRecords.vendorRecords).toHaveBeenCalledWith(31);
-
-    await userEvent.click(screen.getAllByRole('button', { name: 'Clear selection' })[0]);
-    expect(record).toHaveValue('');
+    await screen.findByLabelText(NAME);
+    const boxes = within(screen.getByRole('group', { name: TYPES })).getAllByRole('checkbox');
+    expect(boxes).toHaveLength(2);
+    expect(boxes[0]).toHaveAccessibleName('Life Skills');
+    expect(boxes[1]).toHaveAccessibleName('Player Development (removed in TTA)');
+    expect(typeBox('Player Development (removed in TTA)')).toBeChecked();
     await userEvent.click(screen.getByRole('button', { name: /save/i }));
     await waitFor(() => expect(csrAPI.partnerRecords.update).toHaveBeenCalledWith('5', {
-      partnerCategoryId: 7, isActive: true, vendorId: null,
+      partnerCategoryIds: [7, 8], isActive: true,
     }));
   });
 
-  test('a linked record no longer in the name list still shows as itself', async () => {
-    const held = { id: 299, name: 'A1 Classes Old', vendorType: 'Coaching', city: 'Nagpur', state: 'Maharashtra' };
-    csrAPI.partnerRecords.getById.mockResolvedValue({
-      id: 5, vendorNameId: 31, name: 'A1 Classes', serviceType: 'Coaching',
-      partnerCategoryId: 7, partnerCategoryName: 'Life Skills', isActive: true,
-      vendorId: 299, vendorRecord: held,
-    });
-    csrAPI.partnerRecords.vendorRecords.mockResolvedValue(RECORDS);
-    csrAPI.partnerRecords.update.mockResolvedValue({ id: 5 });
+  test('a removed type without the marker in its name still reads "(removed in TTA)"', async () => {
+    mockCategories = [{ id: 7, name: 'Life Skills' }];
     render(<CSRPartnerFormPage />);
-    const record = await screen.findByRole('combobox', { name: RECORD });
-    await waitFor(() => expect(record).toHaveValue('A1 Classes Old · Coaching · Nagpur, Maharashtra'));
-    await waitFor(() => expect(record).toBeEnabled());
-    await openList(RECORD);
-    expect(within(screen.getByRole('listbox')).getByRole('option', { name: 'A1 Classes Old · Coaching · Nagpur, Maharashtra' })).toBeInTheDocument();
-    expect(within(screen.getByRole('listbox')).getByRole('option', { name: 'A1 Classes · Goa' })).toBeInTheDocument();
-    await userEvent.keyboard('{Escape}');
+    await screen.findByLabelText(NAME);
+    expect(typeBox('Player Development (removed in TTA)')).toBeChecked();
+  });
 
+  test('unticking every type is refused before anything is sent', async () => {
+    render(<CSRPartnerFormPage />);
+    await screen.findByLabelText(NAME);
+    await userEvent.click(typeBox('Life Skills'));
+    await userEvent.click(typeBox('Player Development'));
     await userEvent.click(screen.getByRole('button', { name: /save/i }));
-    await waitFor(() => expect(csrAPI.partnerRecords.update).toHaveBeenCalledWith('5', {
-      partnerCategoryId: 7, isActive: true, vendorId: 299,
-    }));
+    expect(await screen.findByText('Pick at least one partner type.')).toBeInTheDocument();
+    expect(csrAPI.partnerRecords.update).not.toHaveBeenCalled();
+  });
+
+  test('a partner with only the single legacy type loads it ticked', async () => {
+    csrAPI.partnerRecords.getById.mockResolvedValue({
+      id: 5, vendorNameId: 31, name: 'A1 Classes', partnerCategoryId: 8,
+      partnerCategoryName: 'Player Development', isActive: true, vendorRecord: null,
+    });
+    render(<CSRPartnerFormPage />);
+    await screen.findByLabelText(NAME);
+    expect(typeBox('Player Development')).toBeChecked();
+    expect(typeBox('Life Skills')).not.toBeChecked();
+  });
+
+  test('not linked in TTA: the read-only summary says so and offers no picker', async () => {
+    render(<CSRPartnerFormPage />);
+    await screen.findByLabelText(NAME);
+    expect(screen.getByRole('heading', { name: 'From TTA' })).toBeInTheDocument();
+    expect(screen.getByText(NOT_SET_UP)).toBeInTheDocument();
+    expect(screen.queryByRole('combobox', { name: RECORD })).not.toBeInTheDocument();
+  });
+
+  test('linked in TTA: registered name, service types, city and state; never PAN, bank or address', async () => {
+    csrAPI.partnerRecords.getById.mockResolvedValue({
+      ...PARTNER,
+      vendorRecord: {
+        id: 301, name: 'A1 Classes', registeredName: 'A1 Classes Pvt Ltd',
+        serviceTypes: ['Coaching', 'Transport'], city: 'Pune', state: 'Maharashtra',
+        panNumber: 'ABCDE1234F', bankName: 'HDFC Bank', accountNumber: '000111222333', address: '12 MG Road',
+      },
+    });
+    render(<CSRPartnerFormPage />);
+    await screen.findByLabelText(NAME);
+    expect(screen.getByText('A1 Classes Pvt Ltd')).toBeInTheDocument();
+    expect(screen.getByText('Coaching, Transport')).toBeInTheDocument();
+    expect(screen.getByText('Pune, Maharashtra')).toBeInTheDocument();
+    expect(screen.queryByText(NOT_SET_UP)).not.toBeInTheDocument();
+    ['ABCDE1234F', 'HDFC Bank', '000111222333', '12 MG Road'].forEach((v) => {
+      expect(screen.queryByText(new RegExp(v))).not.toBeInTheDocument();
+    });
+    expect(screen.queryByText(/PAN|bank|address/i)).not.toBeInTheDocument();
   });
 });
