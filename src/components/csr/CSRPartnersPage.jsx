@@ -4,6 +4,7 @@ import { Alert } from '@mui/material';
 
 import { csrAPI } from '../../services/api';
 import useGrants from '../../auth/useGrants';
+import { joinPartnerTypes, partnerTypeNames } from './partnerTypes';
 import '../../styles/csrDesign.css';
 
 const asList = (data) => (Array.isArray(data) ? data : data?.results || []);
@@ -35,7 +36,7 @@ export default function CSRPartnersPage() {
     const q = search.trim().toLowerCase();
     const sorted = [...partners].sort((a, b) => (a.name || '').localeCompare(b.name || ''));
     if (!q) return sorted;
-    return sorted.filter((p) => [p.name, p.partnerCategoryName]
+    return sorted.filter((p) => [p.name, ...partnerTypeNames(p)]
       .filter(Boolean)
       .some((v) => String(v).toLowerCase().includes(q)));
   }, [partners, search]);
@@ -108,7 +109,7 @@ export default function CSRPartnersPage() {
                 }}
               >
                 <span className="t1">{p.name}</span>
-                <span className="t2">{p.partnerCategoryName || '—'}</span>
+                <span className="t2">{joinPartnerTypes(p) || '—'}</span>
                 <span className="fig nowrap">{p.activityCount ?? 0} {p.activityCount === 1 ? 'activity' : 'activities'}</span>
                 <span className="fig nowrap">{p.contactCount ?? 0} {p.contactCount === 1 ? 'contact' : 'contacts'}</span>
                 <span className="lend">

@@ -10,6 +10,7 @@ import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { csrAPI } from '../../services/api';
 import CSRCombobox from './CSRCombobox';
 import { GRANT_TABS, grantTabState } from './grantTabs';
+import { partnerTypeNames } from './partnerTypes';
 import '../../styles/csrDesign.css';
 
 // The three sides the 26 Aug review named: IKF representative, client
@@ -122,7 +123,7 @@ export default function CSRContactFormPage() {
       .then((data) => {
         if (!active) return;
         const rows = Array.isArray(data) ? data : data?.results || [];
-        setPartnerTypes(new Map(rows.map((r) => [String(r.vendorNameId), r.partnerCategoryName || ''])));
+        setPartnerTypes(new Map(rows.map((r) => [String(r.vendorNameId), partnerTypeNames(r)])));
       })
       .catch(() => { if (active) setPartnerTypes(null); });
     return () => { active = false; };
@@ -161,8 +162,8 @@ export default function CSRContactFormPage() {
     : personRows.find((p) => String(p.id) === String(form.personId)) || null;
   const noPeople = people !== null && personChoices.length === 0;
 
-  const pickedPartnerType = partnerTypes && form.partnerId !== ''
-    ? partnerTypes.get(String(form.partnerId)) || ''
+  const pickedPartnerTypes = partnerTypes && form.partnerId !== ''
+    ? partnerTypes.get(String(form.partnerId)) || []
     : null;
 
   const setField = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
@@ -344,10 +345,10 @@ export default function CSRContactFormPage() {
                   ? 'No partners yet. Add one on the CSR Partners page.'
                   : 'Which partner this person represents.')}
               </p>
-              {pickedPartnerType !== null && (
+              {pickedPartnerTypes !== null && (
                 <p className="pform-help">
-                  {pickedPartnerType
-                    ? `Partner type: ${pickedPartnerType} (set on the partner)`
+                  {pickedPartnerTypes.length > 0
+                    ? `Partner ${pickedPartnerTypes.length > 1 ? 'types' : 'type'}: ${pickedPartnerTypes.join(', ')} (set on the partner)`
                     : 'Partner type: not set on the partner yet'}
                 </p>
               )}

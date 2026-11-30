@@ -38,34 +38,76 @@ beforeEach(() => {
   });
 });
 
-test('shows the partner, what it delivered, and its TTA service type', async () => {
+const NOT_SET_UP = 'Not set up in TTA yet. An admin links it in TTA Vendors.';
+
+test('shows the partner and what it delivered; no "TTA service type" line', async () => {
   render(<CSRPartnerDetailPage />);
   expect(await screen.findByRole('heading', { name: 'A1 Classes' })).toBeInTheDocument();
-  expect(screen.getByText('TTA service type: Coaching')).toBeInTheDocument();
+  expect(screen.queryByText(/TTA service type/)).not.toBeInTheDocument();
   expect(screen.getByText('Life Skills')).toBeInTheDocument();
   expect(screen.getByText('Workshop')).toBeInTheDocument();
   expect(screen.getByText('Khelo Girls')).toBeInTheDocument();
   expect(screen.getByText('No contacts represent this partner yet.')).toBeInTheDocument();
 });
 
+test('every partner type shows, joined', async () => {
+  csrAPI.partnerRecords.getById.mockResolvedValue({
+    id: 5, vendorNameId: 31, name: 'A1 Classes',
+    partnerCategoryId: 7, partnerCategoryName: 'Life Skills',
+    partnerCategoryIds: [7, 8], partnerCategoryNames: ['Life Skills', 'Player Development'],
+    isActive: true, vendorRecord: null,
+  });
+  render(<CSRPartnerDetailPage />);
+  await screen.findByRole('heading', { name: 'A1 Classes' });
+  expect(screen.getByText('Partner types')).toBeInTheDocument();
+  expect(screen.getByText('Life Skills, Player Development')).toBeInTheDocument();
+});
+
 test('a partner with no TTA vendor record says so, and no removed notice shows', async () => {
   render(<CSRPartnerDetailPage />);
   await screen.findByRole('heading', { name: 'A1 Classes' });
-  expect(screen.getByText('TTA vendor record')).toBeInTheDocument();
-  expect(screen.getByText('Not set up in TTA yet')).toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: 'From TTA' })).toBeInTheDocument();
+  expect(screen.getByText(NOT_SET_UP)).toBeInTheDocument();
+  expect(screen.queryByText('Registered name')).not.toBeInTheDocument();
   expect(screen.queryByText(/removed in TTA Admin/)).not.toBeInTheDocument();
 });
 
-test('a linked TTA vendor record reads "Name · vendor type · City, State"', async () => {
+test('a linked TTA record shows registered name, service types, city and state; never PAN, bank or address', async () => {
   csrAPI.partnerRecords.getById.mockResolvedValue({
-    id: 5, vendorNameId: 31, name: 'A1 Classes', serviceType: 'Coaching',
+    id: 5, vendorNameId: 31, name: 'A1 Classes',
     partnerCategoryId: 7, partnerCategoryName: 'Life Skills', isActive: true,
-    vendorId: 301,
-    vendorRecord: { id: 301, name: 'A1 Classes', vendorType: 'Coaching', city: 'Pune', state: 'Maharashtra' },
+    vendorRecord: {
+      id: 301, name: 'A1 Classes', registeredName: 'A1 Classes Pvt Ltd',
+      serviceTypes: ['Coaching', 'Transport'], city: 'Pune', state: 'Maharashtra',
+      panNumber: 'ABCDE1234F', bankName: 'HDFC Bank', accountNumber: '000111222333',
+      ifscCode: 'HDFC0001234', address: '12 MG Road',
+    },
   });
   render(<CSRPartnerDetailPage />);
-  expect(await screen.findByText('A1 Classes · Coaching · Pune, Maharashtra')).toBeInTheDocument();
-  expect(screen.queryByText('Not set up in TTA yet')).not.toBeInTheDocument();
+  await screen.findByRole('heading', { name: 'A1 Classes' });
+  const tta = screen.getByRole('region', { name: 'From TTA' });
+  expect(within(tta).getByText('Registered name')).toBeInTheDocument();
+  expect(within(tta).getByText('A1 Classes Pvt Ltd')).toBeInTheDocument();
+  expect(within(tta).getByText('Service types')).toBeInTheDocument();
+  expect(within(tta).getByText('Coaching, Transport')).toBeInTheDocument();
+  expect(within(tta).getByText('Pune, Maharashtra')).toBeInTheDocument();
+  expect(screen.queryByText(NOT_SET_UP)).not.toBeInTheDocument();
+  ['ABCDE1234F', 'HDFC Bank', '000111222333', 'HDFC0001234', '12 MG Road'].forEach((v) => {
+    expect(screen.queryByText(new RegExp(v))).not.toBeInTheDocument();
+  });
+  expect(screen.queryByText(/PAN|bank|address/i)).not.toBeInTheDocument();
+});
+
+test('a linked record missing a registered name says Not set rather than inventing one', async () => {
+  csrAPI.partnerRecords.getById.mockResolvedValue({
+    id: 5, vendorNameId: 31, name: 'A1 Classes', partnerCategoryName: 'Life Skills', isActive: true,
+    vendorRecord: { id: 301, name: 'A1 Classes', registeredName: '', serviceTypes: ['Coaching'], city: '', state: 'Goa' },
+  });
+  render(<CSRPartnerDetailPage />);
+  await screen.findByRole('heading', { name: 'A1 Classes' });
+  const tta = screen.getByRole('region', { name: 'From TTA' });
+  expect(within(tta).getByText('Not set')).toBeInTheDocument();
+  expect(within(tta).getByText('Goa')).toBeInTheDocument();
 });
 
 test('a vendor name removed in TTA Admin carries a notice', async () => {

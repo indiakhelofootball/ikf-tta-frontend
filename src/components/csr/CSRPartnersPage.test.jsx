@@ -64,6 +64,25 @@ test('Add partner shows with CSR edit and is hidden without it', async () => {
   expect(screen.queryByRole('button', { name: /add partner/i })).toBeNull();
 });
 
+test('a partner with several types shows all of them, and search finds it by any', async () => {
+  csrAPI.partnerRecords.getAll.mockResolvedValue({ results: [
+    {
+      ...PARTNER,
+      partnerCategoryIds: [7, 8, 9],
+      partnerCategoryNames: ['Life Skills', 'Player Development', 'Education'],
+    },
+    { ...PARTNER, id: 6, name: 'Kick Academy', partnerCategoryIds: [7], partnerCategoryNames: ['Life Skills'] },
+  ] });
+  render(<CSRPartnersPage />);
+  expect(await screen.findByText('Life Skills, Player Development, Education')).toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText('Search partners'), { target: { value: 'educat' } });
+  expect(screen.getByText('A1 Classes')).toBeInTheDocument();
+  expect(screen.queryByText('Kick Academy')).toBeNull();
+  fireEvent.change(screen.getByLabelText('Search partners'), { target: { value: 'player dev' } });
+  expect(screen.getByText('A1 Classes')).toBeInTheDocument();
+  expect(screen.queryByText('Kick Academy')).toBeNull();
+});
+
 test('search narrows the list', async () => {
   render(<CSRPartnersPage />);
   await screen.findByText('A1 Classes');
