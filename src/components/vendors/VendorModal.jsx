@@ -16,9 +16,10 @@ import {
   FilterList as FilterIcon,
 } from '@mui/icons-material';
 import { vendorsAPI } from '../../services/api';
-import { getVendorTypeNames, getEntityTypeNames, getVendorNamesList, getBankNamesList, getAccountTypesList } from '../../utils/adminStorage';
+import { getVendorTypeNames, getEntityTypeNames, getVendorNames, getBankNamesList, getAccountTypesList } from '../../utils/adminStorage';
 import useConfigVersion from '../../hooks/useConfigVersion';
 import PanCardImage from './PanCardImage';
+import { getVendorServiceTypes, sameServiceTypes, normaliseVendorName } from './vendorConstants';
 import { getStateFromPinCode, getCitiesForState, INDIAN_STATES } from '../../utils/pinCodeToState';
 
 const initialFormData = {
@@ -46,7 +47,10 @@ const inputSx = { '& .MuiOutlinedInput-root': { borderRadius: 1.5 } };
 const selectSx = { borderRadius: 1.5 };
 const menuMaxH = { PaperProps: { sx: { maxHeight: 300 } } };
 
-function VendorModal({ open, onClose, onSave, vendor, saving, vendors = [] }) {
+const NO_VENDORS = [];
+const serverId = (id) => (typeof id === 'number' ? id : null);
+
+function VendorModal({ open, onClose, onSave, vendor, saving, vendors = NO_VENDORS, canChangeNameLink = false }) {
   const isEdit = !!vendor;
 
   /* ── Search state ── */
@@ -64,11 +68,13 @@ function VendorModal({ open, onClose, onSave, vendor, saving, vendors = [] }) {
   const [storedPan, setStoredPan] = useState(null);
   const [fileError, setFileError] = useState('');
   const [confirmedVendorName, setConfirmedVendorName] = useState('');
+  const [nameLinkId, setNameLinkId] = useState(null);
 
   const formActive = isEdit || !!confirmedVendorName;
   const lSx = formActive ? fLabelSx : fLabelDisabledSx;
   const existingVendorId = vendor?._id || vendor?.id || selectedVendor?._id || selectedVendor?.id;
-  const companyType = isEdit ? formData.companyType : searchEntityType;
+  const loadedVendor = vendor || selectedVendor;
+  const companyType = loadedVendor ? formData.companyType : searchEntityType;
   const showEntityName = !!companyType && companyType !== 'Individual';
 
   // cfgVersion — the config cache fills in after mount and used to notify nobody.
@@ -81,7 +87,7 @@ function VendorModal({ open, onClose, onSave, vendor, saving, vendors = [] }) {
       if (vendor) { populateForm(vendor); }
       else {
         setFormData(initialFormData); setPanCardImage(null); setPanCardImagePreview(null); setStoredPan(null);
-        setSelectedVendor(null); setConfirmedVendorName('');
+        setSelectedVendor(null); setConfirmedVendorName(''); setNameLinkId(null);
         setSearchServiceType(''); setSearchEntityType('');
         setSearchState(''); setSearchCity('');
       }
@@ -90,9 +96,8 @@ function VendorModal({ open, onClose, onSave, vendor, saving, vendors = [] }) {
   }, [vendor, open]);
 
   const populateForm = (v) => {
-    const activeServices = Array.isArray(v.serviceTypes) && v.serviceTypes.length > 0
-      ? v.serviceTypes
-      : (v.vendorType ? [v.vendorType] : []);
+    const activeServices = getVendorServiceTypes(v);
+    setNameLinkId(v.vendorNameId ?? null);
     setFormData({
       vendorName: v.vendorName || '', vendorType: v.vendorType || activeServices[0] || '',
       serviceTypes: activeServices,
@@ -116,20 +121,37 @@ function VendorModal({ open, onClose, onSave, vendor, saving, vendors = [] }) {
   };
 
   /* ── Search logic ── */
-  // Vendor names are a pure decoupled list (no pre-coupled serviceType/entityType tags).
-  const adminVendorNames = useMemo(() => getVendorNamesList(), [cfgVersion]);
+  const adminNameItems = useMemo(() => getVendorNames(), [cfgVersion]);
   const serviceTypeOptions = useMemo(() => getVendorTypeNames(), [cfgVersion]);
   const entityTypeOptions = useMemo(() => getEntityTypeNames(), [cfgVersion]);
 
-  const vendorHasService = (v, st) => (
-    Array.isArray(v.serviceTypes) && v.serviceTypes.length > 0
-      ? v.serviceTypes.includes(st)
-      : v.vendorType === st
+  // An Admin name already standing for a vendor record is offered as that
+  // record, so picking it opens the vendor instead of starting a duplicate.
+  // Matched across every vendor, not only those the filters leave visible.
+  const newAdminNameOptions = useMemo(() => {
+    const linkedIds = new Set(vendors.map(v => v.vendorNameId).filter(id => id != null));
+    const names = new Set(vendors.map(v => normaliseVendorName(v.vendorName)));
+    return adminNameItems
+      .filter(item => !linkedIds.has(item.id) && !names.has(normaliseVendorName(item.name)))
+      .map(item => ({ _isAdminName: true, vendorName: item.name, adminNameId: item.id }));
+  }, [vendors, adminNameItems]);
+
+  const linkedAdminName = adminNameItems.find(item => nameLinkId != null && item.id === nameLinkId) || null;
+  const pickedAdminOption = (!selectedVendor && nameLinkId != null
+    && newAdminNameOptions.find(o => o.adminNameId === nameLinkId)) || null;
+  const takenAdminNameIds = useMemo(() => new Set(
+    vendors
+      .filter(v => (v._id || v.id) !== existingVendorId && v.vendorNameId != null)
+      .map(v => v.vendorNameId)
+  ), [vendors, existingVendorId]);
+  const linkPickerOptions = useMemo(
+    () => adminNameItems.filter(item => !takenAdminNameIds.has(item.id)),
+    [adminNameItems, takenAdminNameIds],
   );
 
   const filteredVendors = useMemo(() => {
     let pool = [...vendors];
-    if (searchServiceType) pool = pool.filter(v => vendorHasService(v, searchServiceType));
+    if (searchServiceType) pool = pool.filter(v => getVendorServiceTypes(v).includes(searchServiceType));
     if (searchEntityType) pool = pool.filter(v => v.companyType === searchEntityType);
     if (searchState) pool = pool.filter(v => v.state === searchState);
     if (searchCity) pool = pool.filter(v => v.city === searchCity);
@@ -139,7 +161,7 @@ function VendorModal({ open, onClose, onSave, vendor, saving, vendors = [] }) {
   const searchCityOptions = useMemo(() => {
     if (!searchState) return [];
     let pool = [...vendors];
-    if (searchServiceType) pool = pool.filter(v => vendorHasService(v, searchServiceType));
+    if (searchServiceType) pool = pool.filter(v => getVendorServiceTypes(v).includes(searchServiceType));
     if (searchEntityType) pool = pool.filter(v => v.companyType === searchEntityType);
     pool = pool.filter(v => v.state === searchState);
     const fromVendors = [...new Set(pool.map(v => v.city).filter(Boolean))];
@@ -148,7 +170,7 @@ function VendorModal({ open, onClose, onSave, vendor, saving, vendors = [] }) {
   }, [vendors, searchServiceType, searchEntityType, searchState]);
 
   const resetVendorSelection = () => {
-    setSelectedVendor(null); setConfirmedVendorName('');
+    setSelectedVendor(null); setConfirmedVendorName(''); setNameLinkId(null);
     setFormData(initialFormData); setPanCardImage(null); setPanCardImagePreview(null); setStoredPan(null);
   };
 
@@ -163,7 +185,7 @@ function VendorModal({ open, onClose, onSave, vendor, saving, vendors = [] }) {
     const pin = formData.contactPinCode;
     if (pin && pin.length === 6 && /^[1-9]\d{5}$/.test(pin)) {
       const derived = getStateFromPinCode(pin);
-      if (derived && derived !== formData.state) setFormData(prev => ({ ...prev, state: derived }));
+      if (derived) setFormData(prev => (derived !== prev.state ? { ...prev, state: derived } : prev));
     }
   }, [formData.contactPinCode]);
 
@@ -206,20 +228,19 @@ function VendorModal({ open, onClose, onSave, vendor, saving, vendors = [] }) {
     if (formData.ifscCode.trim() && !/^[A-Z]{4}0[A-Z0-9]{6}$/i.test(formData.ifscCode.trim())) e.ifscCode = 'Invalid IFSC format (e.g. SBIN0001234)';
     if (formData.contactPinCode.trim() && !/^[1-9][0-9]{5}$/.test(formData.contactPinCode.trim())) e.contactPinCode = 'Invalid PIN code (must be 6 digits)';
     if (formData.bankPinCode.trim() && !/^[1-9][0-9]{5}$/.test(formData.bankPinCode.trim())) e.bankPinCode = 'Invalid PIN code (must be 6 digits)';
+    if (!(formData.serviceTypes || []).length) e.serviceTypes = 'Pick at least one service type for this vendor';
     setErrors(e);
     return Object.keys(e).length === 0;
   };
 
   const handleSubmit = () => {
     if (!validate()) return;
-    const chosenServices = Array.isArray(formData.serviceTypes) && formData.serviceTypes.length > 0
-      ? formData.serviceTypes
-      : (!isEdit && searchServiceType ? [searchServiceType] : []);
+    const chosenServices = formData.serviceTypes;
+    const { serviceTypes: _omit, ...rest } = formData;
     const data = {
-      ...formData,
+      ...rest,
       vendorName: isEdit ? formData.vendorName : confirmedVendorName,
-      serviceTypes: chosenServices,
-      vendorType: chosenServices[0] || (isEdit ? formData.vendorType : searchServiceType) || '',
+      vendorType: chosenServices[0] || formData.vendorType || '',
       companyType,
       entityName: showEntityName ? formData.entityName.trim() : '',
       // Creating through this form means verified. Editing does not: this modal
@@ -227,6 +248,15 @@ function VendorModal({ open, onClose, onSave, vendor, saving, vendors = [] }) {
       // re-verified any vendor whose phone or bank details were corrected.
       status: isEdit ? (vendor?.status || 'Verified') : 'Verified',
     };
+    // On an existing record an unchanged list or link is left out, so the
+    // server keeps what it holds (a stored type since retired in Admin would
+    // otherwise refuse an unrelated phone correction).
+    if (!existingVendorId || !sameServiceTypes(chosenServices, getVendorServiceTypes(loadedVendor))) {
+      data.serviceTypes = chosenServices;
+    }
+    if (!existingVendorId || nameLinkId !== (loadedVendor?.vendorNameId ?? null)) {
+      data.vendorNameId = serverId(nameLinkId);
+    }
     // Only a newly picked file is sent. The list no longer carries the stored
     // image, so echoing it back would write '' over it; an absent key leaves
     // the stored PAN unchanged on the server.
@@ -299,33 +329,20 @@ function VendorModal({ open, onClose, onSave, vendor, saving, vendors = [] }) {
               {/* Row 2: Vendor Name (full width) */}
               <Box>
                 <Typography variant="caption" sx={{ ...fLabelSx, fontSize: '0.75rem' }}>Vendor Name *</Typography>
-                <Autocomplete freeSolo
-                  options={(() => {
-                    const existingNames = new Set(filteredVendors.map(v => v.vendorName?.toLowerCase()));
-                    const newNameOptions = adminVendorNames
-                      .filter(n => !existingNames.has(n.toLowerCase()))
-                      .map(n => ({ _isAdminName: true, vendorName: n }));
-                    return [...filteredVendors, ...newNameOptions];
-                  })()}
-                  getOptionLabel={(o) => (typeof o === 'string' ? o : o.vendorName || '')}
-                  value={selectedVendor}
+                <Autocomplete
+                  options={[...vendors, ...newAdminNameOptions]}
+                  getOptionLabel={(o) => o.vendorName || ''}
+                  value={selectedVendor || pickedAdminOption}
                   onChange={(e, value) => {
                     if (!value) { resetVendorSelection(); }
-                    else if (typeof value === 'string') {
-                      setSelectedVendor(null); setConfirmedVendorName(value.trim());
-                      setFormData({
-                        ...initialFormData,
-                        vendorName: value.trim(),
-                        serviceTypes: searchServiceType ? [searchServiceType] : [],
-                      });
-                      setPanCardImage(null); setPanCardImagePreview(null); setStoredPan(null);
-                    } else if (value._isAdminName) {
+                    else if (value._isAdminName) {
                       setSelectedVendor(null); setConfirmedVendorName(value.vendorName);
                       setFormData({
                         ...initialFormData,
                         vendorName: value.vendorName,
                         serviceTypes: searchServiceType ? [searchServiceType] : [],
                       });
+                      setNameLinkId(value.adminNameId);
                       setPanCardImage(null); setPanCardImagePreview(null); setStoredPan(null);
                     } else {
                       setSelectedVendor(value); setConfirmedVendorName(value.vendorName);
@@ -337,14 +354,17 @@ function VendorModal({ open, onClose, onSave, vendor, saving, vendors = [] }) {
                     return (opt._id || opt.id) === (val._id || val.id);
                   }}
                   filterOptions={(options, { inputValue }) => {
-                    if (!inputValue.trim()) return options;
+                    if (!inputValue.trim()) {
+                      const visible = new Set(filteredVendors);
+                      return options.filter(o => o._isAdminName || visible.has(o));
+                    }
                     const q = inputValue.toLowerCase();
                     return options.filter(o =>
                       o.vendorName?.toLowerCase().includes(q) ||
                       o.contactPerson?.toLowerCase().includes(q)
                     );
                   }}
-                  noOptionsText="No matching name in Admin > Vendor Names"
+                  noOptionsText="This name is not in Admin > Vendor Names. Ask an admin to add it there first."
                   renderOption={(props, option) => {
                     const { key, ...rest } = props;
                     if (option._isAdminName) {
@@ -364,7 +384,7 @@ function VendorModal({ open, onClose, onSave, vendor, saving, vendors = [] }) {
                         <Box>
                           <Typography variant="body2" fontWeight={700}>{option.vendorName}</Typography>
                           <Typography variant="caption" color="text.secondary">
-                            {option.vendorType}
+                            {getVendorServiceTypes(option).join(', ')}
                             {option.companyType ? ` · ${option.companyType}` : ''}
                             {option.state ? ` · ${option.state}` : ''}
                             {option.city ? `, ${option.city}` : ''}
@@ -374,7 +394,7 @@ function VendorModal({ open, onClose, onSave, vendor, saving, vendors = [] }) {
                     );
                   }}
                   renderInput={(params) => (
-                    <TextField {...params} size="small" placeholder="Type to search or enter new vendor name..." sx={inputSx} />
+                    <TextField {...params} size="small" placeholder="Type to search Admin vendor names..." sx={inputSx} />
                   )}
                   slotProps={{ popper: { sx: { zIndex: 1500 } } }}
                 />
@@ -392,6 +412,13 @@ function VendorModal({ open, onClose, onSave, vendor, saving, vendors = [] }) {
                   </Box>
                   <Box>
                     <Typography variant="body2" fontWeight={700} sx={{ color: '#1e293b' }}>{confirmedVendorName}</Typography>
+                    {selectedVendor ? (
+                      <Typography variant="caption" sx={{ color: '#16a34a', fontWeight: 600 }}>
+                        Existing vendor
+                        {getVendorServiceTypes(selectedVendor).length ? ` · ${getVendorServiceTypes(selectedVendor).join(', ')}` : ''}
+                        {selectedVendor.companyType ? ` · ${selectedVendor.companyType}` : ''}
+                      </Typography>
+                    ) : (
                     <Stack direction="row" spacing={0.75} alignItems="center">
                       {searchServiceType && (
                         <Typography variant="caption" sx={{ color: '#16a34a', fontWeight: 600 }}>{searchServiceType}</Typography>
@@ -404,10 +431,11 @@ function VendorModal({ open, onClose, onSave, vendor, saving, vendors = [] }) {
                       )}
                       {!searchServiceType && !searchEntityType && (
                         <Typography variant="caption" sx={{ color: '#5B6270' }}>
-                          {selectedVendor ? 'Existing vendor' : 'New vendor'}
+                          New vendor
                         </Typography>
                       )}
                     </Stack>
+                    )}
                   </Box>
                 </Stack>
               </Box>
@@ -415,7 +443,7 @@ function VendorModal({ open, onClose, onSave, vendor, saving, vendors = [] }) {
               <Box sx={{ mb: 2, p: 2, textAlign: 'center', bgcolor: '#f8fafc', borderRadius: 2, border: '1px dashed #e2e8f0' }}>
                 <SearchIcon sx={{ fontSize: 28, color: '#cbd5e1', mb: 0.5 }} />
                 <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
-                  Select or enter a vendor name above to proceed
+                  Select a vendor name above to proceed
                 </Typography>
               </Box>
             )}
@@ -433,30 +461,66 @@ function VendorModal({ open, onClose, onSave, vendor, saving, vendors = [] }) {
             </Box>
           )}
 
+          {/* ── VENDOR NAME (edit) ── */}
+          {isEdit && (
+            <>
+              <Typography variant="subtitle2" sx={sectionSx}>VENDOR NAME</Typography>
+              <Box sx={{ mb: 3 }}>
+                <Typography variant="caption" sx={lSx}>Admin vendor name</Typography>
+                {canChangeNameLink ? (
+                  <Autocomplete
+                    options={linkPickerOptions}
+                    getOptionLabel={(o) => o.name || ''}
+                    isOptionEqualToValue={(opt, val) => opt.id === val.id}
+                    value={linkedAdminName}
+                    onChange={(_, item) => {
+                      setNameLinkId(item ? item.id : null);
+                      if (item) setFormData(prev => ({ ...prev, vendorName: item.name }));
+                    }}
+                    noOptionsText="This name is not in Admin > Vendor Names. Add it there first."
+                    renderInput={(params) => (
+                      <TextField {...params} size="small" placeholder="Pick the Admin vendor name for this record" sx={inputSx} />
+                    )}
+                    slotProps={{ popper: { sx: { zIndex: 1500 } } }}
+                  />
+                ) : (
+                  <Typography variant="body2" fontWeight={600} sx={{ color: '#334155' }}>
+                    {linkedAdminName?.name || vendor?.vendorNameLinked || formData.vendorName}
+                  </Typography>
+                )}
+                {!linkedAdminName && !vendor?.vendorNameLinked && (
+                  <Typography variant="caption" sx={{ color: '#5A6B82', display: 'block', mt: 0.5 }}>
+                    Not linked to a name in Admin &gt; Vendor Names.
+                    {canChangeNameLink ? '' : ' Only an admin can link it.'}
+                  </Typography>
+                )}
+              </Box>
+            </>
+          )}
+
           {/* ── SERVICE TYPES (multi-select) ── */}
           <Typography variant="subtitle2" sx={sectionSx}>SERVICE TYPES</Typography>
           <Box sx={{ mb: 3 }}>
-            <Typography variant="caption" sx={lSx}>Services provided by this vendor</Typography>
+            <Typography variant="caption" sx={lSx}>Services provided by this vendor *</Typography>
             <Autocomplete
               multiple
               disableCloseOnSelect
               options={serviceTypeOptions}
               value={formData.serviceTypes || []}
-              onChange={(_, val) => setFormData(prev => ({
-                ...prev,
-                serviceTypes: val,
-                vendorType: val[0] || '',
-              }))}
+              onChange={(_, val) => {
+                setFormData(prev => ({ ...prev, serviceTypes: val, vendorType: val[0] || '' }));
+                if (errors.serviceTypes) setErrors(prev => ({ ...prev, serviceTypes: '' }));
+              }}
               disabled={!formActive}
-              renderTags={(value, getTagProps) =>
+              renderValue={(value, getItemProps) =>
                 value.map((option, index) => {
-                  const { key, ...tagProps } = getTagProps({ index });
+                  const { key, ...itemProps } = getItemProps({ index });
                   return (
                     <Chip
                       key={key}
                       label={option}
                       size="small"
-                      {...tagProps}
+                      {...itemProps}
                       sx={{ bgcolor: '#eef2ff', color: '#4338ca', fontWeight: 600 }}
                     />
                   );
@@ -467,6 +531,8 @@ function VendorModal({ open, onClose, onSave, vendor, saving, vendors = [] }) {
                   {...params}
                   size="small"
                   placeholder={formData.serviceTypes?.length ? '' : 'Select one or more service types...'}
+                  error={!!errors.serviceTypes}
+                  helperText={errors.serviceTypes}
                   sx={inputSx}
                 />
               )}
@@ -475,9 +541,24 @@ function VendorModal({ open, onClose, onSave, vendor, saving, vendors = [] }) {
           </Box>
 
           {/* ── ENTITY ── */}
+          {loadedVendor && companyType && !showEntityName && (
+            <>
+              <Typography variant="subtitle2" sx={sectionSx}>ENTITY</Typography>
+              <Box sx={{ mb: 3 }}>
+                <Typography variant="caption" sx={lSx}>Entity Type</Typography>
+                <Typography variant="body2" fontWeight={600} sx={{ color: '#334155' }}>{companyType}</Typography>
+              </Box>
+            </>
+          )}
           {showEntityName && (
             <>
               <Typography variant="subtitle2" sx={sectionSx}>ENTITY</Typography>
+              {loadedVendor && (
+                <Box sx={{ mb: 2 }}>
+                  <Typography variant="caption" sx={lSx}>Entity Type</Typography>
+                  <Typography variant="body2" fontWeight={600} sx={{ color: '#334155' }}>{companyType}</Typography>
+                </Box>
+              )}
               <Box sx={{ mb: 3 }}>
                 <Typography variant="caption" sx={lSx}>Entity Name</Typography>
                 <TextField fullWidth size="small" placeholder={`Registered name of the ${companyType}`}

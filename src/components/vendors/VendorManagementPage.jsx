@@ -1,6 +1,6 @@
 // src/components/vendors/VendorManagementPage.jsx
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import {
   Box,
   Container,
@@ -31,12 +31,12 @@ import VendorBulkModal from './VendorBulkModal';
 import VendorDetailView from './VendorDetailView';
 import VendorStatementDialog from './VendorStatementDialog';
 import { vendorsAPI } from '../../services/api';
-import { SORT_OPTIONS } from './vendorConstants';
+import { SORT_OPTIONS, getVendorServiceTypes, vendorSaveRefusal } from './vendorConstants';
 import useGrants from '../../auth/useGrants';
 import useRefetchOnFocus from '../../hooks/useRefetchOnFocus';
 
 function VendorManagementPage() {
-  const { canEdit } = useGrants();
+  const { canEdit, isAdminRole } = useGrants();
   const [vendors, setVendors] = useState([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
@@ -60,12 +60,11 @@ function VendorManagementPage() {
 
   /* ============ LOAD & FILTER ============ */
 
-  useEffect(() => {
-    loadVendors();
+  const showToast = useCallback((message, severity = 'success') => {
+    setToast({ open: true, message, severity });
   }, []);
-  useRefetchOnFocus(() => loadVendors({ silent: true }));
 
-  const loadVendors = async ({ silent = false } = {}) => {
+  const loadVendors = useCallback(async ({ silent = false } = {}) => {
     try {
       if (!silent) setLoading(true);
       const response = await vendorsAPI.getSlim();
@@ -76,7 +75,12 @@ function VendorManagementPage() {
     } finally {
       if (!silent) setLoading(false);
     }
-  };
+  }, [showToast]);
+
+  useEffect(() => {
+    loadVendors();
+  }, [loadVendors]);
+  useRefetchOnFocus(() => loadVendors({ silent: true }));
 
   const filteredVendors = useMemo(() => {
     let filtered = [...vendors];
@@ -97,11 +101,7 @@ function VendorManagementPage() {
     }
 
     if (filterType) {
-      filtered = filtered.filter((v) =>
-        Array.isArray(v.serviceTypes) && v.serviceTypes.length > 0
-          ? v.serviceTypes.includes(filterType)
-          : v.vendorType === filterType
-      );
+      filtered = filtered.filter((v) => getVendorServiceTypes(v).includes(filterType));
     }
 
     // Sort
@@ -121,10 +121,6 @@ function VendorManagementPage() {
 
     return filtered;
   }, [vendors, searchQuery, sortBy, filterType]);
-
-  const showToast = (message, severity = 'success') => {
-    setToast({ open: true, message, severity });
-  };
 
   /* ============ ACTIONS ============ */
 
@@ -158,7 +154,7 @@ function VendorManagementPage() {
       loadVendors();
     } catch (error) {
       console.error('Save error:', error);
-      showToast(error.message || 'Failed to save vendor', 'error');
+      showToast(vendorSaveRefusal(error), 'error');
     } finally {
       setSaving(false);
     }
@@ -290,7 +286,7 @@ function VendorManagementPage() {
               <MenuItem disabled sx={{ fontSize: '0.75rem', fontWeight: 600, color: '#5A6B82' }}>
                 BY TYPE
               </MenuItem>
-              {[...new Set(vendors.map((v) => v.vendorType).filter(Boolean))].sort().map((t) => (
+              {[...new Set(vendors.flatMap(getVendorServiceTypes).filter(Boolean))].sort().map((t) => (
                 <MenuItem
                   key={t}
                   selected={filterType === t}
@@ -435,6 +431,7 @@ function VendorManagementPage() {
         vendor={editingVendor}
         saving={saving}
         vendors={vendors}
+        canChangeNameLink={!!isAdminRole}
       />
 
       <VendorDetailView
@@ -448,6 +445,7 @@ function VendorManagementPage() {
         open={bulkModalOpen}
         onClose={() => setBulkModalOpen(false)}
         onBulkComplete={handleBulkComplete}
+        vendors={vendors}
       />
 
       <VendorStatementDialog

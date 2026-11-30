@@ -20,5 +20,9 @@ export default function useGrants() {
   const canEdit = (mod) =>
     isSuper || (grants ? !!grants[mod]?.can_edit : legacyAdmin);
 
-  return { isSuper, canView, canEdit, permsLoading };
+  // Role, not grant: some decisions belong to SUPER_ADMIN and ADMIN only
+  // (D-039: which Admin vendor name a vendor record is linked to).
+  const isAdminRole = legacyAdmin;
+
+  return { isSuper, isAdminRole, canView, canEdit, permsLoading };
 }
