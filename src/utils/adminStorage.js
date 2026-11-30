@@ -443,10 +443,6 @@ export function getVendorNamesList() {
   return getVendorNames().map(item => item.name);
 }
 
-export function getFilteredVendorNames() {
-  return getVendorNames();
-}
-
 // ── Async: fetch from API and refresh in-memory cache ───────────────
 
 export async function refreshAllFromAPI() {
