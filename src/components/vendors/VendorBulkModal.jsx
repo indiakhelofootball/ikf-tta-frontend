@@ -1,10 +1,10 @@
 // src/components/vendors/VendorBulkModal.jsx
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   Dialog, DialogTitle, DialogContent, DialogActions,
   Box, Typography, TextField, Grid, Button, IconButton,
-  Stack, Divider, CircularProgress, Chip, Tooltip,
+  Stack, Divider, CircularProgress, Chip, Tooltip, Autocomplete,
 } from '@mui/material';
 import {
   Close as CloseIcon,
@@ -16,11 +16,16 @@ import {
 } from '@mui/icons-material';
 import VendorModal from './VendorModal';
 import { vendorsAPI } from '../../services/api';
+import { getVendorNames, getVendorTypeNames } from '../../utils/adminStorage';
+import useConfigVersion from '../../hooks/useConfigVersion';
+import { normaliseVendorName, vendorSaveRefusal } from './vendorConstants';
 
 const emptyRow = () => ({
   _bulkId: Date.now() + Math.random(),
   vendorName: '',
+  vendorNameId: null,
   vendorType: '',
+  serviceTypes: [],
   companyType: '',
   entityName: '',
   contactPerson: '',
@@ -51,13 +56,27 @@ const fieldLabelSx = {
   fontSize: '0.75rem',
 };
 
-function VendorBulkModal({ open, onClose, onBulkComplete }) {
+const NO_VENDORS = [];
+const bulkInputSx = { '& .MuiOutlinedInput-root': { borderRadius: 1.5 } };
+
+function VendorBulkModal({ open, onClose, onBulkComplete, vendors = NO_VENDORS }) {
   const [rows, setRows] = useState([emptyRow()]);
   const [rowErrors, setRowErrors] = useState({}); // { _bulkId: { field: msg } }
   const [editingIndex, setEditingIndex] = useState(null); // index in rows[]
   const [submitting, setSubmitting] = useState(false);
   const [results, setResults] = useState([]); // [{ name, status, error }]
   const [done, setDone] = useState(false);
+
+  const cfgVersion = useConfigVersion();
+  const adminNameItems = useMemo(() => getVendorNames(), [cfgVersion]);
+  const serviceTypeOptions = useMemo(() => getVendorTypeNames(), [cfgVersion]);
+  // An Admin name that already has a vendor record is edited from Add Vendor,
+  // never created a second time here.
+  const freeAdminNames = useMemo(() => {
+    const linkedIds = new Set(vendors.map(v => v.vendorNameId).filter(id => id != null));
+    const names = new Set(vendors.map(v => normaliseVendorName(v.vendorName)));
+    return adminNameItems.filter(item => !linkedIds.has(item.id) && !names.has(normaliseVendorName(item.name)));
+  }, [vendors, adminNameItems]);
 
   // Reset when modal opens
   useEffect(() => {
@@ -102,6 +121,8 @@ function VendorBulkModal({ open, onClose, onBulkComplete }) {
 
       if (!row.vendorName.trim()) { errs.vendorName = 'Required'; valid = false; }
 
+      if (!(row.serviceTypes || []).length) { errs.serviceTypes = 'Pick at least one'; valid = false; }
+
       if (!row.contactPerson.trim()) { errs.contactPerson = 'Required'; valid = false; }
 
       if (!row.phone.trim()) {
@@ -145,7 +166,7 @@ function VendorBulkModal({ open, onClose, onBulkComplete }) {
         await vendorsAPI.create(data);
         newResults.push({ name: row.vendorName, status: 'success' });
       } catch (err) {
-        newResults.push({ name: row.vendorName, status: 'error', error: err.message });
+        newResults.push({ name: row.vendorName, status: 'error', error: vendorSaveRefusal(err) });
       }
       setResults([...newResults]);
     }
@@ -289,14 +310,22 @@ function VendorBulkModal({ open, onClose, onBulkComplete }) {
                 <Grid container spacing={1.5}>
                   <Grid item xs={12} sm={4}>
                     <Typography variant="caption" sx={fieldLabelSx}>Vendor Name *</Typography>
-                    <TextField
-                      fullWidth size="small"
-                      placeholder="Vendor name"
-                      value={row.vendorName}
-                      onChange={e => handleInlineChange(row._bulkId, 'vendorName', e.target.value)}
-                      error={!!errs.vendorName}
-                      helperText={errs.vendorName}
-                      sx={{ '& .MuiOutlinedInput-root': { borderRadius: 1.5 } }}
+                    <Autocomplete
+                      options={freeAdminNames.filter(item =>
+                        item.id === row.vendorNameId || !rows.some(r => r.vendorNameId === item.id))}
+                      getOptionLabel={(o) => o.name || ''}
+                      isOptionEqualToValue={(opt, val) => opt.id === val.id}
+                      value={adminNameItems.find(item => item.id === row.vendorNameId) || null}
+                      onChange={(_, item) => {
+                        handleInlineChange(row._bulkId, 'vendorName', item ? item.name : '');
+                        handleInlineChange(row._bulkId, 'vendorNameId', item ? item.id : null);
+                      }}
+                      noOptionsText="Not in Admin > Vendor Names, or already has a vendor record."
+                      renderInput={(params) => (
+                        <TextField {...params} size="small" placeholder="Admin vendor name"
+                          error={!!errs.vendorName} helperText={errs.vendorName} sx={bulkInputSx} />
+                      )}
+                      slotProps={{ popper: { sx: { zIndex: 1500 } } }}
                     />
                   </Grid>
                   <Grid item xs={12} sm={4}>
@@ -312,13 +341,28 @@ function VendorBulkModal({ open, onClose, onBulkComplete }) {
                     />
                   </Grid>
                   <Grid item xs={12} sm={4}>
-                    <Typography variant="caption" sx={fieldLabelSx}>Service Type</Typography>
-                    <TextField
-                      fullWidth size="small"
-                      placeholder="e.g. Printing"
-                      value={row.vendorType}
-                      onChange={e => handleInlineChange(row._bulkId, 'vendorType', e.target.value)}
-                      sx={{ '& .MuiOutlinedInput-root': { borderRadius: 1.5 } }}
+                    <Typography variant="caption" sx={fieldLabelSx}>Service Types *</Typography>
+                    <Autocomplete
+                      multiple
+                      disableCloseOnSelect
+                      options={serviceTypeOptions}
+                      value={row.serviceTypes || []}
+                      onChange={(_, val) => {
+                        handleInlineChange(row._bulkId, 'serviceTypes', val);
+                        handleInlineChange(row._bulkId, 'vendorType', val[0] || '');
+                      }}
+                      renderValue={(value, getItemProps) =>
+                        value.map((option, i) => {
+                          const { key, ...itemProps } = getItemProps({ index: i });
+                          return <Chip key={key} label={option} size="small" {...itemProps} />;
+                        })
+                      }
+                      renderInput={(params) => (
+                        <TextField {...params} size="small"
+                          placeholder={(row.serviceTypes || []).length ? '' : 'e.g. Printing'}
+                          error={!!errs.serviceTypes} helperText={errs.serviceTypes} sx={bulkInputSx} />
+                      )}
+                      slotProps={{ popper: { sx: { zIndex: 1500 } } }}
                     />
                   </Grid>
                   <Grid item xs={12} sm={4}>
