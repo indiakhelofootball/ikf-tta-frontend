@@ -156,6 +156,21 @@ describe('creating a contact', () => {
     expect(await screen.findByText('Partner type: Life skill (set on the partner)')).toBeInTheDocument();
   });
 
+  test("D-039: a partner with several types shows all of them, joined", async () => {
+    csrAPI.partnerRecords.getAll.mockResolvedValue({
+      results: [{
+        id: 21, vendorNameId: 4, partnerName: 'Kick Academy', partnerCategoryName: 'Life skill',
+        partnerCategoryIds: [7, 8], partnerCategoryNames: ['Life skill', 'Player Development'],
+      }],
+    });
+    render(<CSRContactFormPage />);
+    await waitFor(() => expect(csrAPI.partnerRecords.getAll).toHaveBeenCalled());
+
+    await userEvent.selectOptions(screen.getByLabelText(/contact type/i), 'Vendor');
+    await userEvent.selectOptions(await screen.findByLabelText(/partner organisation/i), '4');
+    expect(await screen.findByText('Partner types: Life skill, Player Development (set on the partner)')).toBeInTheDocument();
+  });
+
   test('a partner with no CSR partner record says its type is not set yet', async () => {
     render(<CSRContactFormPage />);
     await waitFor(() => expect(csrAPI.partnerRecords.getAll).toHaveBeenCalled());

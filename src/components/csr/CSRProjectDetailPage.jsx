@@ -30,6 +30,7 @@ import { getUtilisationTypes } from '../../utils/adminStorage';
 import useConfigVersion from '../../hooks/useConfigVersion';
 import { GRANT_TABS } from './grantTabs';
 import { activityLocation } from './activityLocation';
+import { joinPartnerTypes } from './partnerTypes';
 import {
   ATHLETE_CATEGORIES, categoryFromDob, downloadTemplate, FIELD_LABELS,
   MAX_IMPORT_BYTES, readFileAsArrayBuffer, rowsFromWorkbook,
@@ -87,7 +88,7 @@ const CONTACT_TYPE_LABELS = { Client: 'Client', IKF: 'IKF', Vendor: 'Partner' };
 // A1 Classes \u00b7 Life skill".
 const contactTypeLabel = (c) => {
   const base = c.contactType ? CONTACT_TYPE_LABELS[c.contactType] || c.contactType : '\u2014';
-  return [base, c.partnerName, c.partnerCategoryName].filter(Boolean).join(' \u00b7 ');
+  return [base, c.partnerName, joinPartnerTypes(c)].filter(Boolean).join(' \u00b7 ');
 };
 
 // Why a tag is not on the certificate. Payment status first: money that never
