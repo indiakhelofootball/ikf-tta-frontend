@@ -10,7 +10,7 @@ import {
   Repeat as PeriodicIcon, AttachMoney as FixedIcon,
   History as HistoryIcon, ErrorOutline as BouncedIcon,
 } from '@mui/icons-material';
-import { WO_STATUS_COLORS, getPeriodLabel } from './workOrderData';
+import { WO_STATUS_COLORS, getPeriodLabel, getWOServiceType } from './workOrderData';
 import { workOrdersAPI } from '../../services/api';
 import useGrants from '../../auth/useGrants';
 
@@ -20,7 +20,7 @@ function WorkOrderDetailView({ open, onClose, workOrder, onEdit }) {
 
   useEffect(() => {
     if (open && workOrder?.id) {
-      workOrdersAPI.getById(wo.id)
+      workOrdersAPI.getById(workOrder.id)
         .then((data) => setFullWO(data))
         .catch(() => setFullWO(null));
     } else {
@@ -107,20 +107,6 @@ function WorkOrderDetailView({ open, onClose, workOrder, onEdit }) {
       <Divider />
 
       <DialogContent sx={{ pt: 2.5 }}>
-
-        {/* Service Type */}
-        {(wo.serviceType || wo.vendorType) && (
-          <>
-            <Typography sx={labelSx}>Service Type</Typography>
-            <Box sx={sectionSx}>
-              <Chip
-                label={wo.serviceType || wo.vendorType}
-                size="small"
-                sx={{ fontWeight: 600, bgcolor: '#eef2ff', color: '#4338ca', border: '1px solid #c7d2fe' }}
-              />
-            </Box>
-          </>
-        )}
 
         {/* Project / City */}
         {(wo.projectRef || wo.projectCity) && (
@@ -309,10 +295,10 @@ function WorkOrderDetailView({ open, onClose, workOrder, onEdit }) {
               <Typography variant="caption" sx={{ display: 'block', color: '#92400e', mb: 0.25 }}>Vendor Name</Typography>
               <Typography variant="body2" fontWeight={700} sx={{ color: '#334155', lineHeight: 1.6 }}>{wo.vendorName}</Typography>
             </Box>
-            {wo.vendorType && (
+            {getWOServiceType(wo) && (
               <Box>
                 <Typography variant="caption" sx={{ display: 'block', color: '#92400e', mb: 0.25 }}>Service Type</Typography>
-                <Typography variant="body2" fontWeight={600} sx={{ color: '#334155', lineHeight: 1.6 }}>{wo.vendorType}</Typography>
+                <Typography variant="body2" fontWeight={600} sx={{ color: '#334155', lineHeight: 1.6 }}>{getWOServiceType(wo)}</Typography>
               </Box>
             )}
             {wo.companyType && (

@@ -25,7 +25,7 @@ import WorkOrderDetailView from './WorkOrderDetailView';
 import { vendorsAPI, workOrdersAPI, paymentRequestsAPI } from '../../services/api';
 import { getVendorTypeNames } from '../../utils/adminStorage';
 import useConfigVersion from '../../hooks/useConfigVersion';
-import { WO_STATUSES, isWOFullyPaid, getPeriodLabel } from './workOrderData';
+import { WO_STATUSES, isWOFullyPaid, getPeriodLabel, getWOServiceType, filterWorkOrdersByService } from './workOrderData';
 import useGrants from '../../auth/useGrants';
 import useRefetchOnFocus from '../../hooks/useRefetchOnFocus';
 
@@ -90,8 +90,8 @@ function WorkOrderManagementPage() {
     // Filter by type
     if (filterType) list = list.filter((wo) => wo.type === filterType);
 
-    // Filter by service type (vendorType on the WO)
-    if (filterService) list = list.filter((wo) => wo.vendorType === filterService);
+    // Filter by the service type each work order was raised for
+    list = filterWorkOrdersByService(list, filterService);
 
     // Filter by status
     if (filterStatus) list = list.filter((wo) => wo.status === filterStatus);
@@ -167,7 +167,7 @@ function WorkOrderManagementPage() {
     doc.text(wo.workOrderNumber || '', 14, 40);
     doc.setFontSize(11);
     doc.setFont('helvetica', 'normal');
-    doc.text(`${wo.vendorName || ''} - ${wo.vendorType || ''}`, 14, 47);
+    doc.text(`${wo.vendorName || ''} - ${getWOServiceType(wo)}`, 14, 47);
 
     const details = [
       ['Status', wo.status || '-'],
@@ -283,7 +283,7 @@ function WorkOrderManagementPage() {
       // Clear the state so refreshing doesn't re-open
       navigate(location.pathname, { replace: true, state: {} });
     }
-  }, [location.state]);
+  }, [location.state, location.pathname, navigate]);
 
   const showToast = (message, severity = 'success') =>
     setToast({ open: true, message, severity });

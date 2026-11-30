@@ -10,7 +10,7 @@ import {
   Payment as PaymentIcon, PictureAsPdf as PdfIcon,
   ErrorOutline as BouncedIcon, Restore as ResolveIcon,
 } from '@mui/icons-material';
-import { WO_STATUS_COLORS, isWOFullyPaid } from './workOrderData';
+import { WO_STATUS_COLORS, isWOFullyPaid, getWOServiceType } from './workOrderData';
 import useGrants from '../../auth/useGrants';
 
 function WorkOrderCard({ workOrder, onView, onEdit, onDelete, onRaisePayment, onResolveBounced, onRemoveBounced, onDownloadPDF, isPast }) {
@@ -58,9 +58,9 @@ function WorkOrderCard({ workOrder, onView, onEdit, onDelete, onRaisePayment, on
             <Typography variant="body1" fontWeight={700} sx={{ color: '#1e293b', mt: 0.25 }}>
               {workOrder.vendorName}
             </Typography>
-            {((workOrder.serviceType || workOrder.vendorType) || workOrder.companyType) && (
+            {(getWOServiceType(workOrder) || workOrder.companyType) && (
               <Typography variant="caption" sx={{ color: '#5A6B82', display: 'block' }}>
-                {workOrder.serviceType || workOrder.vendorType}
+                {getWOServiceType(workOrder)}
                 {workOrder.companyType ? ` · ${workOrder.companyType}` : ''}
               </Typography>
             )}
