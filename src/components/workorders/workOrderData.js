@@ -86,3 +86,18 @@ export function generateWorkOrderNumber(vendorType = '', vendorName = '', existi
 
   return woNum;
 }
+
+/** The service type this work order was raised for; never the vendor's current list. */
+export function getWOServiceType(wo) {
+  return wo?.serviceType || wo?.vendorType || '';
+}
+
+export function filterWorkOrdersByService(list, serviceType) {
+  if (!serviceType) return list;
+  return list.filter((wo) => getWOServiceType(wo) === serviceType);
+}
+
+/** A new work order takes the vendor's only service type; with several, staff choose. */
+export function initialWOServiceType(vendorServiceTypes = []) {
+  return vendorServiceTypes.length === 1 ? vendorServiceTypes[0] : '';
+}

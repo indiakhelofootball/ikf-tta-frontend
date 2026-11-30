@@ -1,6 +1,6 @@
 // src/components/workorders/WorkOrderModal.jsx
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   Dialog, DialogTitle, DialogContent, DialogActions,
   Box, Typography, TextField, Button, IconButton, Divider, Stack, Chip,
@@ -19,7 +19,8 @@ import {
   Search as SearchIcon,
   Lock as LockIcon,
 } from '@mui/icons-material';
-import { generateWorkOrderNumber } from './workOrderData';
+import { generateWorkOrderNumber, initialWOServiceType } from './workOrderData';
+import { getVendorServiceTypes } from '../vendors/vendorConstants';
 import { getVendorTypeNames, getEntityTypeNames, getProjectNames } from '../../utils/adminStorage';
 import useConfigVersion from '../../hooks/useConfigVersion';
 import { vendorsAPI, trialsAPI } from '../../services/api';
@@ -90,6 +91,9 @@ const EMPTY_FORM = {
 
 function WorkOrderModal({ open, onClose, onSave, workOrder, saving, allVendors: propVendors = [], preSelectedVendor, allWorkOrders = [], onOpenWO }) {
   const isEdit = Boolean(workOrder);
+  const storedServiceType = workOrder ? (workOrder.serviceType || workOrder.vendorType || '') : '';
+  const allWorkOrdersRef = useRef(allWorkOrders);
+  allWorkOrdersRef.current = allWorkOrders;
   const [form, setForm] = useState(EMPTY_FORM);
   const [selectedVendor, setSelectedVendor] = useState(null);
   const [vendorInputValue, setVendorInputValue] = useState('');
@@ -130,11 +134,11 @@ function WorkOrderModal({ open, onClose, onSave, workOrder, saving, allVendors: 
         setForm({ ...EMPTY_FORM, ...workOrder, serviceType: workOrder.serviceType || workOrder.vendorType || '' });
       } else if (preSelectedVendor) {
         const vendorId = preSelectedVendor._id || preSelectedVendor.id;
-        const preServices = Array.isArray(preSelectedVendor.serviceTypes) && preSelectedVendor.serviceTypes.length > 0
-          ? preSelectedVendor.serviceTypes
-          : (preSelectedVendor.vendorType ? [preSelectedVendor.vendorType] : []);
-        const defaultService = preServices[0] || preSelectedVendor.vendorType || '';
-        const woNum = generateWorkOrderNumber(defaultService, preSelectedVendor.vendorName, allWorkOrders);
+        const preServices = getVendorServiceTypes(preSelectedVendor);
+        const defaultService = initialWOServiceType(preServices);
+        const woNum = preServices.length > 1
+          ? ''
+          : generateWorkOrderNumber(defaultService, preSelectedVendor.vendorName, allWorkOrdersRef.current);
         setForm({ ...EMPTY_FORM, vendorId, serviceType: defaultService, workOrderNumber: woNum });
         setSelectedVendor(preSelectedVendor);
         setSearchServiceType('');
@@ -198,9 +202,7 @@ function WorkOrderModal({ open, onClose, onSave, workOrder, saving, allVendors: 
   // Active service types for the currently selected vendor (plus legacy stored value if editing)
   const vendorServiceTypeOptions = useMemo(() => {
     if (!selectedVendor) return [];
-    const base = Array.isArray(selectedVendor.serviceTypes) && selectedVendor.serviceTypes.length > 0
-      ? [...selectedVendor.serviceTypes]
-      : (selectedVendor.vendorType ? [selectedVendor.vendorType] : []);
+    const base = [...getVendorServiceTypes(selectedVendor)];
     if (isEdit && form.serviceType && !base.includes(form.serviceType)) {
       base.push(form.serviceType);
     }
@@ -250,15 +252,14 @@ function WorkOrderModal({ open, onClose, onSave, workOrder, saving, allVendors: 
     }
     setSelectedVendor(vendor);
     setProceedToCreate(false);
-    const vServices = Array.isArray(vendor.serviceTypes) && vendor.serviceTypes.length > 0
-      ? vendor.serviceTypes
-      : (vendor.vendorType ? [vendor.vendorType] : []);
-    const pickedService = (searchServiceType && vServices.includes(searchServiceType))
-      ? searchServiceType
-      : (vServices[0] || vendor.vendorType || '');
+    const vServices = getVendorServiceTypes(vendor);
+    const pickedService = initialWOServiceType(vServices);
     if (pickedService) setSearchServiceType(pickedService);
     if (vendor.companyType) setSearchEntityType(vendor.companyType);
-    const woNum = isEdit ? form.workOrderNumber : generateWorkOrderNumber(pickedService, vendor.vendorName, allWorkOrders);
+    let woNum = form.workOrderNumber;
+    if (!isEdit) {
+      woNum = vServices.length > 1 ? '' : generateWorkOrderNumber(pickedService, vendor.vendorName, allWorkOrders);
+    }
     setForm((p) => ({
       ...p,
       vendorId: vendor._id || vendor.id,
@@ -351,7 +352,6 @@ function WorkOrderModal({ open, onClose, onSave, workOrder, saving, allVendors: 
     const payload = {
       workOrderNumber: form.workOrderNumber,
       vendorId: form.vendorId,
-      serviceType: form.serviceType || v.vendorType || '',
       // Vendor identity
       vendorName: v.vendorName || '',
       vendorType: v.vendorType || '',
@@ -391,6 +391,11 @@ function WorkOrderModal({ open, onClose, onSave, workOrder, saving, allVendors: 
         paidGrossAmount: form.paidGrossAmount || 0,
       }),
     };
+    // Create: the chosen type, or none so the server sets the vendor's only one.
+    // Edit: only a type the user changed, so an old order is never relabelled.
+    if (isEdit ? form.serviceType !== storedServiceType : !!form.serviceType) {
+      payload.serviceType = form.serviceType;
+    }
     onSave(payload);
   };
 
@@ -427,10 +432,7 @@ function WorkOrderModal({ open, onClose, onSave, workOrder, saving, allVendors: 
               {selectedVendor.vendorName}
             </Typography>
             <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
-              {(Array.isArray(selectedVendor.serviceTypes) && selectedVendor.serviceTypes.length > 0
-                ? selectedVendor.serviceTypes
-                : (selectedVendor.vendorType ? [selectedVendor.vendorType] : [])
-              ).map((st) => (
+              {getVendorServiceTypes(selectedVendor).map((st) => (
                 <Chip key={st} label={st} size="small" sx={{ fontWeight: 600, fontSize: '0.8rem', bgcolor: '#eef2ff', color: '#4338ca', border: '1px solid #c7d2fe' }} />
               ))}
               {selectedVendor.companyType && (
@@ -522,9 +524,7 @@ function WorkOrderModal({ open, onClose, onSave, workOrder, saving, allVendors: 
                       <Box>
                         <Typography variant="body2" fontWeight={700}>{option.vendorName}</Typography>
                         <Typography variant="caption" color="text.secondary">
-                          {Array.isArray(option.serviceTypes) && option.serviceTypes.length > 0
-                            ? option.serviceTypes.join(', ')
-                            : option.vendorType}
+                          {getVendorServiceTypes(option).join(', ')}
                           {option.companyType ? ` · ${option.companyType}` : ''}
                           {option.state ? ` · ${option.state}` : ''}
                           {option.city ? `, ${option.city}` : ''}
@@ -708,7 +708,7 @@ function WorkOrderModal({ open, onClose, onSave, workOrder, saving, allVendors: 
                       if (errors.serviceType) setErrors((prev) => ({ ...prev, serviceType: '' }));
                     }}
                     displayEmpty
-                    renderValue={(val) => val || <em style={{ color: '#5A6B82' }}>Select service type</em>}
+                    renderValue={(val) => val || <Box component="em" sx={{ color: '#5A6B82' }}>Select service type</Box>}
                     sx={{ borderRadius: 1.5 }}
                   >
                     {vendorServiceTypeOptions.map((st) => (
@@ -716,7 +716,7 @@ function WorkOrderModal({ open, onClose, onSave, workOrder, saving, allVendors: 
                     ))}
                   </Select>
                   {errors.serviceType && (
-                    <Typography variant="caption" color="error" sx={{ mt: 0.5 }}>
+                    <Typography variant="caption" color="error" role="alert" sx={{ mt: 0.5 }}>
                       {errors.serviceType}
                     </Typography>
                   )}
