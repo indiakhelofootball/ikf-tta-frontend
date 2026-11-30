@@ -6,17 +6,13 @@ import { csrAPI } from '../../services/api';
 import useGrants from '../../auth/useGrants';
 import ConfirmDialog from '../common/ConfirmDialog';
 import { activityStatusPillClass } from './activityVisibility';
+import PartnerTTASummary from './PartnerTTASummary';
+import { joinPartnerTypes } from './partnerTypes';
 import '../../styles/csrDesign.css';
 
 // CSRProjectDetailPage reads location.state.tab; 2 is its Activities tab, the
 // same value the project Activities tab sends.
 const ACTIVITIES_TAB = 2;
-
-const vendorRecordLabel = (r) => [
-  r.name || `#${r.id}`,
-  r.vendorType,
-  [r.city, r.state].filter(Boolean).join(', '),
-].filter(Boolean).join(' · ');
 
 const fmtDay = (value) => {
   if (!value) return '—';
@@ -105,6 +101,7 @@ export default function CSRPartnerDetailPage() {
   }
 
   const { activities, contacts } = delivered;
+  const types = joinPartnerTypes(partner);
   const openGrant = (projectId) => navigate(`/csr/${projectId}`, { state: { tab: ACTIVITIES_TAB } });
 
   return (
@@ -120,7 +117,6 @@ export default function CSRPartnerDetailPage() {
       <div className="ph">
         <div>
           <h2>{partner.name}</h2>
-          <p>TTA service type: {partner.serviceType || 'Not set'}</p>
         </div>
         {canEdit('csr') && (
           <div className="pt-acts">
@@ -146,14 +142,8 @@ export default function CSRPartnerDetailPage() {
         <div className="dtl">
         <div className="facts nb">
           <div className="fc">
-            <div className="fl">Partner type</div>
-            <div className={`fv${partner.partnerCategoryName ? '' : ' em'}`}>{partner.partnerCategoryName || 'Not set'}</div>
-          </div>
-          <div className="fc">
-            <div className="fl">TTA vendor record</div>
-            <div className={`fv${partner.vendorRecord ? '' : ' em'}`}>
-              {partner.vendorRecord ? vendorRecordLabel(partner.vendorRecord) : 'Not set up in TTA yet'}
-            </div>
+            <div className="fl">Partner types</div>
+            <div className={`fv${types ? '' : ' em'}`}>{types || 'Not set'}</div>
           </div>
           <div className="fc">
             <div className="fl">Status</div>
@@ -166,6 +156,8 @@ export default function CSRPartnerDetailPage() {
         </div>
         </div>
       </div>
+
+      <PartnerTTASummary record={partner.vendorRecord || null} />
 
       {deliveredError && <Alert severity="error" className="pt-alert">{deliveredError}</Alert>}
 
