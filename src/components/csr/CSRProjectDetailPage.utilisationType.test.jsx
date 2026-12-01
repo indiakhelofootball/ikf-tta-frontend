@@ -1,9 +1,7 @@
-// The certificate type on a grant's Utilisation tab (.ai/pending.md item 2):
-// «type लिख दो इसके नीचे», resolved as the type of Utilisation Certificate.
-// The list is the admin-managed catalogue read through adminStorage, and a
-// pick is saved straight onto the grant.
+// The certificate type on a grant's Utilisation tab: «type लिख दो इसके नीचे».
+// Typed by staff since D-040, saved onto the grant when the box is left.
 import React from 'react';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import CSRProjectDetailPage from './CSRProjectDetailPage';
@@ -31,12 +29,6 @@ jest.mock('../../services/api', () => ({
   },
 }));
 
-let mockTypes = [];
-jest.mock('../../utils/adminStorage', () => ({
-  getUtilisationTypes: () => mockTypes,
-}));
-jest.mock('../../hooks/useConfigVersion', () => ({ __esModule: true, default: () => 0 }));
-
 let mockCanEditCsr = true;
 jest.mock('../../auth/useGrants', () => ({
   __esModule: true,
@@ -55,18 +47,13 @@ const { csrAPI } = require('../../services/api');
 const PROJECT = {
   id: 11, name: 'Grassroots Football', clientName: 'Acme Foundation',
   sanctionedAmount: '500000.00', status: 'Active',
-  utilisationTypeId: null, utilisationTypeName: '',
+  utilisationType: '',
   certificateVersion: 0, certificateFrozenAt: null,
 };
 
 beforeEach(() => {
   jest.clearAllMocks();
   mockCanEditCsr = true;
-  mockTypes = [
-    { id: 31, name: 'Tranche / Interim' },
-    { id: 32, name: 'Final / Closure' },
-    { id: 33, name: 'Periodic' },
-  ];
   csrAPI.projects.getById.mockResolvedValue({ ...PROJECT });
   csrAPI.activities.getAll.mockResolvedValue([]);
   csrAPI.reports.getAll.mockResolvedValue([]);
@@ -76,58 +63,66 @@ beforeEach(() => {
   csrAPI.athletes.getAll.mockResolvedValue([]);
 });
 
-const typeSelect = () => {
+const typeBox = () => {
   render(<CSRProjectDetailPage />);
   return screen.findByLabelText('Certificate type');
 };
 
-test('the select lists the catalogue values and nothing else', async () => {
-  const select = await typeSelect();
-  const labels = within(select).getAllByRole('option').map((o) => o.textContent);
-  expect(labels).toEqual(['— not set —', 'Tranche / Interim', 'Final / Closure', 'Periodic']);
+test('the type is a text box, not a list', async () => {
+  const box = await typeBox();
+  expect(box.tagName).toBe('INPUT');
+  expect(box).toHaveAttribute('type', 'text');
 });
 
-test('picking a type saves it onto the grant by PATCH', async () => {
-  csrAPI.projects.patch.mockResolvedValue({
-    ...PROJECT, utilisationTypeId: 32, utilisationTypeName: 'Final / Closure',
-  });
-  const select = await typeSelect();
-  await userEvent.selectOptions(select, '32');
+test('a typed type is saved onto the grant by PATCH when the box is left', async () => {
+  csrAPI.projects.patch.mockResolvedValue({ ...PROJECT, utilisationType: 'Final / Closure' });
+  const box = await typeBox();
+  await userEvent.type(box, '  Final / Closure ');
+  expect(csrAPI.projects.patch).not.toHaveBeenCalled();
+  await userEvent.tab();
 
-  await waitFor(() => expect(csrAPI.projects.patch).toHaveBeenCalledWith('11', { utilisationTypeId: 32 }));
-  await waitFor(() => expect(select).toHaveValue('32'));
+  await waitFor(() => expect(csrAPI.projects.patch)
+    .toHaveBeenCalledWith('11', { utilisationType: 'Final / Closure' }));
+  await waitFor(() => expect(box).toHaveValue('Final / Closure'));
   expect(await screen.findByText('Certificate type saved.')).toBeInTheDocument();
 });
 
-test('clearing it sends null, not an empty string', async () => {
-  csrAPI.projects.getById.mockResolvedValue({
-    ...PROJECT, utilisationTypeId: 33, utilisationTypeName: 'Periodic',
-  });
-  csrAPI.projects.patch.mockResolvedValue({ ...PROJECT, utilisationTypeId: null });
-  const select = await typeSelect();
-  expect(select).toHaveValue('33');
-  await userEvent.selectOptions(select, '');
-
-  await waitFor(() => expect(csrAPI.projects.patch).toHaveBeenCalledWith('11', { utilisationTypeId: null }));
-  await waitFor(() => expect(select).toHaveValue(''));
+test('Enter saves too', async () => {
+  csrAPI.projects.patch.mockResolvedValue({ ...PROJECT, utilisationType: 'Periodic' });
+  const box = await typeBox();
+  await userEvent.type(box, 'Periodic{enter}');
+  await waitFor(() => expect(csrAPI.projects.patch)
+    .toHaveBeenCalledWith('11', { utilisationType: 'Periodic' }));
 });
 
-test('a refused save says so and leaves the stored type selected', async () => {
-  csrAPI.projects.patch.mockRejectedValue(new Error('That certificate type has been removed from the catalog.'));
-  const select = await typeSelect();
-  await userEvent.selectOptions(select, '31');
+test('clearing it sends an empty type', async () => {
+  csrAPI.projects.getById.mockResolvedValue({ ...PROJECT, utilisationType: 'Periodic' });
+  csrAPI.projects.patch.mockResolvedValue({ ...PROJECT, utilisationType: '' });
+  const box = await typeBox();
+  expect(box).toHaveValue('Periodic');
+  await userEvent.clear(box);
+  await userEvent.tab();
 
-  expect(await screen.findByText('That certificate type has been removed from the catalog.')).toBeInTheDocument();
-  expect(select).toHaveValue('');
+  await waitFor(() => expect(csrAPI.projects.patch).toHaveBeenCalledWith('11', { utilisationType: '' }));
+  expect(await screen.findByText('Certificate type cleared.')).toBeInTheDocument();
 });
 
-test('a grant holding a retired type still shows it rather than "not set"', async () => {
-  csrAPI.projects.getById.mockResolvedValue({
-    ...PROJECT, utilisationTypeId: 99, utilisationTypeName: 'Quarterly',
-  });
-  const select = await typeSelect();
-  expect(select).toHaveValue('99');
-  expect(within(select).getByRole('option', { name: 'Quarterly' })).toBeInTheDocument();
+test('leaving the box unchanged saves nothing', async () => {
+  csrAPI.projects.getById.mockResolvedValue({ ...PROJECT, utilisationType: 'Periodic' });
+  const box = await typeBox();
+  await userEvent.click(box);
+  await userEvent.tab();
+  expect(csrAPI.projects.patch).not.toHaveBeenCalled();
+});
+
+test('a refused save says so and keeps what was typed', async () => {
+  csrAPI.projects.patch.mockRejectedValue(new Error('Could not reach the server.'));
+  const box = await typeBox();
+  await userEvent.type(box, 'Tranche');
+  await userEvent.tab();
+
+  expect(await screen.findByText('Could not reach the server.')).toBeInTheDocument();
+  expect(box).toHaveValue('Tranche');
 });
 
 test('a frozen certificate labels the type for the next issue', async () => {
@@ -139,15 +134,49 @@ test('a frozen certificate labels the type for the next issue', async () => {
   expect(screen.getByText(
     'Changing this does not alter the issued version; it applies when the certificate is issued again.',
   )).toBeInTheDocument();
-  expect(screen.queryByText(/keeps the type it was issued with/)).not.toBeInTheDocument();
 });
 
 test('without the csr edit grant the type is read, not edited', async () => {
   mockCanEditCsr = false;
-  csrAPI.projects.getById.mockResolvedValue({
-    ...PROJECT, utilisationTypeId: 31, utilisationTypeName: 'Tranche / Interim',
-  });
+  csrAPI.projects.getById.mockResolvedValue({ ...PROJECT, utilisationType: 'Tranche / Interim' });
   render(<CSRProjectDetailPage />);
   expect(await screen.findByText('Tranche / Interim')).toBeInTheDocument();
-  expect(screen.queryByRole('combobox', { name: 'Certificate type' })).toBeNull();
+  expect(screen.queryByRole('textbox', { name: 'Certificate type' })).toBeNull();
+});
+
+test('a save the server did not apply is not reported as saved', async () => {
+  // An older server answers without the field.
+  csrAPI.projects.patch.mockResolvedValue({ id: 11, name: 'Grassroots Football' });
+  const box = await typeBox();
+  await userEvent.type(box, 'Periodic');
+  await userEvent.tab();
+
+  expect(await screen.findByText(
+    'The certificate type was not saved. Refresh the page and try again.',
+  )).toBeInTheDocument();
+  expect(screen.queryByText('Certificate type saved.')).toBeNull();
+  expect(box).toHaveValue('Periodic');
+});
+
+test('Generate Certificate waits for a type still being saved', async () => {
+  const { downloadCertificatePdf } = require('../../utils/certificatePdf');
+  csrAPI.expenseTags.getAll.mockResolvedValue([
+    { id: 1, projectId: 11, manualAmount: '500.00', note: 'Kits', amount: '500.00' },
+  ]);
+  let finishSave;
+  csrAPI.projects.patch.mockReturnValue(new Promise((resolve) => { finishSave = resolve; }));
+  csrAPI.utilisationCertificate.mockResolvedValue({ utilisationType: 'Final / Closure' });
+
+  const box = await typeBox();
+  await userEvent.type(box, 'Final / Closure');
+  const generate = await screen.findByRole('button', { name: 'Generate Certificate' });
+  await waitFor(() => expect(generate).toBeEnabled());
+  await userEvent.click(generate);
+
+  expect(csrAPI.projects.patch).toHaveBeenCalledTimes(1);
+  expect(csrAPI.utilisationCertificate).not.toHaveBeenCalled();
+
+  finishSave({ ...PROJECT, utilisationType: 'Final / Closure' });
+  await waitFor(() => expect(csrAPI.utilisationCertificate).toHaveBeenCalledWith('11'));
+  await waitFor(() => expect(downloadCertificatePdf).toHaveBeenCalled());
 });

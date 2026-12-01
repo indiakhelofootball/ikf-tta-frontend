@@ -5,12 +5,11 @@
 // for a name, a type, and one thing to attach (a file or a link). The payload
 // shape is unchanged from CSRReportModal; the comments explaining WHY a field
 // behaves as it does come with it.
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 
 import { csrAPI } from '../../services/api';
-import { getReportTypes } from '../../utils/adminStorage';
-import useConfigVersion from '../../hooks/useConfigVersion';
+import { getAllPages } from '../../services/allPages';
 import {
   REPORT_FILE_ACCEPT,
   formatFileSize,
@@ -52,17 +51,37 @@ export default function CSRReportFormPage() {
 
   const projectId = report?.projectId ?? (projectIdFromQuery ? Number(projectIdFromQuery) : null);
 
-  // Report types are an Admin catalogue. Re-read it when refreshAllFromAPI
-  // lands instead of freezing whatever was cached at mount.
-  const cfgVersion = useConfigVersion();
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const catalogueTypes = useMemo(() => getReportTypes().map((t) => t.name), [cfgVersion]);
-  // A report can hold a type Admin has since retired. It stays selectable for
-  // that report, so an edit does not silently clear it.
-  const storedType = report?.reportType || '';
-  const typeOptions = storedType && !catalogueTypes.includes(storedType)
-    ? [...catalogueTypes, storedType]
-    : catalogueTypes;
+  // The type is typed (D-040). Types already used on other reports are offered
+  // as suggestions so one kind keeps one spelling; without them the box still works.
+  const [usedTypes, setUsedTypes] = useState([]);
+  useEffect(() => {
+    let cancelled = false;
+    getAllPages(csrAPI.reports.getAll)
+      .then((rows) => {
+        if (cancelled) return;
+        // One suggestion per type, ignoring case and spacing. The spelling used
+        // most wins; on a tie the earliest one, since rows come newest first.
+        const byKey = new Map();
+        (rows || []).forEach((r) => {
+          const t = (r.reportType || '').trim().replace(/\s+/g, ' ');
+          if (!t) return;
+          const key = t.toLowerCase();
+          const counts = byKey.get(key) || new Map();
+          counts.set(t, (counts.get(t) || 0) + 1);
+          byKey.set(key, counts);
+        });
+        const picked = [...byKey.values()].map((counts) => {
+          let best = null;
+          counts.forEach((n, spelling) => {
+            if (best === null || n >= counts.get(best)) best = spelling;
+          });
+          return best;
+        });
+        setUsedTypes(picked.sort((a, b) => a.localeCompare(b)));
+      })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, []);
 
   useEffect(() => {
     if (!isEdit) {
@@ -269,7 +288,7 @@ export default function CSRReportFormPage() {
       <form className="pform" onSubmit={handleSubmit} noValidate>
         <section className="pform-sec pform-sec--grant">
           <h2 className="pform-legend">The report</h2>
-          <p className="pform-sub">Name it, pick its type, and attach the document.</p>
+          <p className="pform-sub">Name it, give its type, and attach the document.</p>
 
           <div className="pform-field">
             <label htmlFor="r-title">Report Name <span className="pform-req" aria-hidden="true">*</span></label>
@@ -286,16 +305,16 @@ export default function CSRReportFormPage() {
 
           <div className="pform-field">
             <label htmlFor="r-type">Report Type</label>
-            <select
-              id="r-type" className="sel" value={form.reportType} onChange={setField('reportType')}
-              aria-describedby="r-type-help"
-            >
-              <option value="">—</option>
-              {typeOptions.map((t) => (
-                <option key={t} value={t}>{t}</option>
-              ))}
-            </select>
-            <p id="r-type-help" className="pform-help">Managed in Admin &gt; Report Types.</p>
+            <div className="pform-input">
+              <input
+                id="r-type" type="text" value={form.reportType} onChange={setField('reportType')}
+                list="r-type-used" maxLength={255} aria-describedby="r-type-help"
+              />
+            </div>
+            <datalist id="r-type-used">
+              {usedTypes.map((t) => <option key={t} value={t} />)}
+            </datalist>
+            <p id="r-type-help" className="pform-help">Optional. Types already used on other reports are suggested.</p>
           </div>
 
           <fieldset className="pform-field" aria-describedby="r-attach-help">

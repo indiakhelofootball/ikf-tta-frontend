@@ -17,8 +17,6 @@ const CATEGORY_MAP = {
   partnerCategories: 'partner_category',
   workshopNames: 'workshop_name',
   trainingProgrammes: 'training_programme',
-  utilisationTypes: 'utilisation_type',
-  reportTypes: 'report_type',
   funderOrganisations: 'csr_funder',
 };
 
@@ -36,8 +34,6 @@ const _cache = {
   partnerCategories: null,
   workshopNames: null,
   trainingProgrammes: null,
-  utilisationTypes: null,
-  reportTypes: null,
   funderOrganisations: null,
 };
 
@@ -58,8 +54,6 @@ const _status = {
   partnerCategories: 'idle',
   workshopNames: 'idle',
   trainingProgrammes: 'idle',
-  utilisationTypes: 'idle',
-  reportTypes: 'idle',
   funderOrganisations: 'idle',
 };
 
@@ -79,13 +73,6 @@ const DEFAULTS = {
   // created; a default would offer CSR something that never happened.
   workshopNames: [],
   trainingProgrammes: [],
-  // No client-side seed: the three starting types are rows the server seeds by
-  // migration, so they carry real ids a grant can reference. A local seed has
-  // only a synthetic id and could not be saved onto a grant.
-  utilisationTypes: [],
-  // No client-side seed either: the five starting types are rows the server
-  // seeds by migration.
-  reportTypes: [],
   // No seed: a funder is a real organisation an admin added, and a grant
   // stores the row's id.
   funderOrganisations: [],
@@ -404,21 +391,6 @@ export function getTrainingProgrammes() {
 
 export function getTrainingProgrammeList() {
   return getTrainingProgrammes().map(item => item.name);
-}
-
-// The Utilisation Certificate types (tranche, final, periodic). Same ownership
-// as the two catalogs above: TTA Admin edits them, CSR only reads them, and a
-// rename goes through configAPI.rename because CSRProject.utilisation_type
-// holds the row by ForeignKey.
-export function getUtilisationTypes() {
-  return getFromCache('utilisationTypes');
-}
-
-// The kinds of CSR report (Trial, Workshop, Overall, ...). TTA Admin edits
-// them, the CSR report form only reads them. CSRReport.report_type copies the
-// string, so a rename goes through configAPI.rename and the server cascades it.
-export function getReportTypes() {
-  return getFromCache('reportTypes');
 }
 
 // The organisations that fund CSR grants (D-037). TTA Admin edits them, the

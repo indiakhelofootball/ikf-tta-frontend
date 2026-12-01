@@ -26,8 +26,6 @@ import { getAllPages } from '../../services/allPages';
 import '../../styles/csrDesign.css';
 import useGrants from '../../auth/useGrants';
 import { downloadCertificatePdf } from '../../utils/certificatePdf';
-import { getUtilisationTypes } from '../../utils/adminStorage';
-import useConfigVersion from '../../hooks/useConfigVersion';
 import { GRANT_TABS } from './grantTabs';
 import { activityLocation } from './activityLocation';
 import { joinPartnerTypes } from './partnerTypes';
@@ -327,6 +325,7 @@ export default function CSRProjectDetailPage() {
   const importGrantRef = useRef(id);
   useEffect(() => {
     importGrantRef.current = id;
+    setTypeDraft(null);
     setAthleteImport(null);
     setImportError('');
     setImportChecking(false);
@@ -353,11 +352,9 @@ export default function CSRProjectDetailPage() {
 
   const [saving, setSaving] = useState(false);
   const [typeSaving, setTypeSaving] = useState(false);
-  // The certificate-type catalogue, read from the admin-managed cache and never
-  // fetched from config here. Subscribing re-renders this page when
-  // refreshAllFromAPI lands, and the read below then picks up the new list.
-  useConfigVersion();
-  const utilisationTypes = getUtilisationTypes();
+  // The certificate type being typed; null when the box shows the saved value.
+  const [typeDraft, setTypeDraft] = useState(null);
+  const typeSaveRef = useRef(null);
   // One dialog, one slot of state: { title, message, confirmLabel, onConfirm }.
   // Each delete asks by filling this in; the dialog is a view of it.
   const [confirmState, setConfirmState] = useState(null);
@@ -751,6 +748,9 @@ export default function CSRProjectDetailPage() {
   const generateCertificate = async () => {
     let cert;
     try {
+      // Clicking Generate straight after typing a certificate type blurs the
+      // box and starts its save; wait for it so the PDF carries the new type.
+      if (typeSaveRef.current) await typeSaveRef.current;
       cert = await csrAPI.utilisationCertificate(id);
     } catch (e) {
       notify(e.message || 'Could not generate certificate.', 'error');
@@ -759,36 +759,41 @@ export default function CSRProjectDetailPage() {
     downloadCertificatePdf(cert, { variant: 'internal' });
   };
 
-  // Saved as soon as it is picked: a single field, so a separate Save button
+  // Saved when the box is left: a single field, so a separate Save button
   // would only be a second step to forget. PATCH, not the PUT the project form
   // uses, so nothing else on the grant is resent.
-  const saveUtilisationType = async (e) => {
-    const nextId = e.target.value === '' ? null : Number(e.target.value);
-    setTypeSaving(true);
-    try {
-      const saved = await csrAPI.projects.patch(id, { utilisationTypeId: nextId });
-      // A partial response omits a blank read-only name, so '' is filled in
-      // here rather than keeping the previous type's label.
-      setProject((p) => ({
-        ...p,
-        utilisationTypeId: saved?.utilisationTypeId ?? nextId,
-        utilisationTypeName: saved?.utilisationTypeName || '',
-      }));
-      notify(nextId === null ? 'Certificate type cleared.' : 'Certificate type saved.');
-    } catch (err) {
-      notify(err?.message || 'Could not save the certificate type.', 'error');
-    } finally {
-      setTypeSaving(false);
+  const saveUtilisationType = () => {
+    if (typeDraft === null) return undefined;
+    const next = typeDraft.trim();
+    if (next === (project?.utilisationType || '')) {
+      setTypeDraft(null);
+      return undefined;
     }
+    const grantId = id;
+    setTypeSaving(true);
+    const run = (async () => {
+      try {
+        const saved = await csrAPI.projects.patch(grantId, { utilisationType: next });
+        // A server that does not know the field answers without it; that is
+        // not a save, so it is not reported as one.
+        if (typeof saved?.utilisationType !== 'string') {
+          throw new Error('The certificate type was not saved. Refresh the page and try again.');
+        }
+        setProject((p) => (p && String(p.id) === String(grantId)
+          ? { ...p, utilisationType: saved.utilisationType }
+          : p));
+        setTypeDraft(null);
+        notify(next === '' ? 'Certificate type cleared.' : 'Certificate type saved.');
+      } catch (err) {
+        notify(err?.message || 'Could not save the certificate type.', 'error');
+      } finally {
+        setTypeSaving(false);
+        typeSaveRef.current = null;
+      }
+    })();
+    typeSaveRef.current = run;
+    return run;
   };
-
-  // A grant can hold a type that has since been retired from the catalogue.
-  // It stays selectable for that grant -- otherwise the select would show
-  // "not set" for a type the certificate still prints.
-  const typeOptions = project?.utilisationTypeId
-    && !utilisationTypes.some((t) => t.id === project.utilisationTypeId)
-    ? [...utilisationTypes, { id: project.utilisationTypeId, name: project.utilisationTypeName }]
-    : utilisationTypes;
 
   if (loading) {
     return (
@@ -1250,28 +1255,28 @@ export default function CSRProjectDetailPage() {
                 {freeze.frozen ? 'Certificate type for the next issue' : 'Certificate type'}
               </label>
               {editable ? (
-                <select
-                  id="uc-type"
-                  className="sel"
-                  value={project.utilisationTypeId ?? ''}
-                  onChange={saveUtilisationType}
-                  disabled={typeSaving || (typeOptions.length === 0 && !project.utilisationTypeId)}
-                  aria-describedby="uc-type-help"
-                >
-                  <option value="">— not set —</option>
-                  {typeOptions.map((t) => (
-                    <option key={t.id} value={t.id}>{t.name}</option>
-                  ))}
-                </select>
+                <div className="pform-input">
+                  <input
+                    id="uc-type"
+                    type="text"
+                    maxLength={255}
+                    value={typeDraft ?? (project.utilisationType || '')}
+                    onChange={(e) => setTypeDraft(e.target.value)}
+                    onBlur={saveUtilisationType}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' && !e.nativeEvent.isComposing) e.currentTarget.blur();
+                    }}
+                    disabled={typeSaving}
+                    aria-describedby="uc-type-help"
+                  />
+                </div>
               ) : (
-                <Typography variant="body2">{project.utilisationTypeName || 'Not set'}</Typography>
+                <Typography variant="body2">{project.utilisationType || 'Not set'}</Typography>
               )}
               <p id="uc-type-help" className="pform-help">
-                {typeOptions.length === 0
-                  ? 'No certificate types yet. They are added in Admin > CSR > Utilisation Certificate Types, by an admin.'
-                  : freeze.frozen
-                    ? 'Changing this does not alter the issued version; it applies when the certificate is issued again.'
-                    : 'Printed on the Utilisation Certificate.'}
+                {freeze.frozen
+                  ? 'Changing this does not alter the issued version; it applies when the certificate is issued again.'
+                  : 'Optional. For example Final / Closure. Printed on the Utilisation Certificate.'}
               </p>
             </div>
           </Box>

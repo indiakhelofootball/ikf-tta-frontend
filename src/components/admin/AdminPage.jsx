@@ -32,8 +32,6 @@ import {
   getPartnerCategories,
   getWorkshopNames,
   getTrainingProgrammes,
-  getUtilisationTypes,
-  getReportTypes,
   getFunderOrganisations,
   refreshAllFromAPI,
   addConfigOption,
@@ -759,8 +757,6 @@ export default function AdminPage() {
   const [partnerCategories, setPartnerCategories] = useState([]);
   const [workshopNames, setWorkshopNames] = useState([]);
   const [trainingProgrammes, setTrainingProgrammes] = useState([]);
-  const [utilisationTypes, setUtilisationTypes] = useState([]);
-  const [reportTypes, setReportTypes] = useState([]);
   const [funderOrganisations, setFunderOrganisations] = useState([]);
   const [activityTypes, setActivityTypes] = useState([]);
   const [people, setPeople] = useState([]);
@@ -950,8 +946,6 @@ export default function AdminPage() {
     setPartnerCategories(getPartnerCategories());
     setWorkshopNames(getWorkshopNames());
     setTrainingProgrammes(getTrainingProgrammes());
-    setUtilisationTypes(getUtilisationTypes());
-    setReportTypes(getReportTypes());
     setFunderOrganisations(getFunderOrganisations());
 
     // Fetch latest from API and refresh state
@@ -967,8 +961,6 @@ export default function AdminPage() {
       setPartnerCategories(getPartnerCategories());
       setWorkshopNames(getWorkshopNames());
       setTrainingProgrammes(getTrainingProgrammes());
-      setUtilisationTypes(getUtilisationTypes());
-      setReportTypes(getReportTypes());
       setFunderOrganisations(getFunderOrganisations());
     }).catch(() => {});
   }, []);
@@ -1120,20 +1112,6 @@ export default function AdminPage() {
               items={trainingProgrammes}
               onSave={handleSave('trainingProgrammes', setTrainingProgrammes, getTrainingProgrammes)}
               onRename={handleCatalogRename('training_programme', 'training programme', setTrainingProgrammes, getTrainingProgrammes)}
-            />
-            <OptionPanel
-              title="Utilisation Certificate Types"
-              subtitle="The kinds of Utilisation Certificate a grant can issue (e.g. Tranche / Interim, Final / Closure, Periodic). CSR staff pick one on a grant's Utilisation tab and it is printed on the certificate. Renaming one updates every grant that references it."
-              items={utilisationTypes}
-              onSave={handleSave('utilisationTypes', setUtilisationTypes, getUtilisationTypes)}
-              onRename={handleCatalogRename('utilisation_type', 'certificate type', setUtilisationTypes, getUtilisationTypes, 'CSR grant')}
-            />
-            <OptionPanel
-              title="Report Types"
-              subtitle="Report types offered on the CSR report form. Renaming one updates every report already using it."
-              items={reportTypes}
-              onSave={handleSave('reportTypes', setReportTypes, getReportTypes)}
-              onRename={handleCatalogRename('report_type', 'report type', setReportTypes, getReportTypes, 'CSR report')}
             />
             <OptionPanel
               title="Activity Types"

@@ -2,9 +2,9 @@
 // exists because it became a page: loading by :id, refusing a blank form on a
 // failed load, the ?project= query param scoping both the orphan-record guard
 // and the activity picker. Plus the simplified shape: one Attach block (a file
-// or a link), report types from the Admin catalogue, Activity under "More".
+// or a link), a typed report type, Activity under "More".
 import React from 'react';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import CSRReportFormPage from './CSRReportFormPage';
@@ -22,22 +22,13 @@ jest.mock('react-router-dom', () => ({
 
 jest.mock('../../services/api', () => ({
   csrAPI: {
-    reports: { getById: jest.fn(), create: jest.fn(), update: jest.fn(), saveWithFile: jest.fn() },
+    reports: {
+      getAll: jest.fn(), getById: jest.fn(), create: jest.fn(), update: jest.fn(), saveWithFile: jest.fn(),
+    },
     activities: { getAll: jest.fn() },
     reportFile: { upload: jest.fn(), download: jest.fn(), remove: jest.fn() },
   },
 }));
-
-jest.mock('../../utils/adminStorage', () => ({
-  getReportTypes: () => [
-    { id: 1, name: 'Trial' },
-    { id: 2, name: 'Workshop' },
-    { id: 3, name: 'Overall' },
-    { id: 4, name: 'Annual Impact Review' },
-  ],
-}));
-
-jest.mock('../../hooks/useConfigVersion', () => ({ __esModule: true, default: () => 0 }));
 
 const { csrAPI } = require('../../services/api');
 
@@ -53,6 +44,15 @@ beforeEach(() => {
   mockParams = {};
   mockSearch = new URLSearchParams();
   csrAPI.activities.getAll.mockResolvedValue([{ id: 3, title: 'District Trial — Nashik' }]);
+  // Newest first, as the server orders them. One recent "mou" must not replace
+  // the "MoU" two older reports use; spacing differences are one type.
+  csrAPI.reports.getAll.mockResolvedValue([
+    { id: 5, reportType: 'mou' },
+    { id: 4, reportType: 'Progress  Report' },
+    { id: 3, reportType: 'MoU' },
+    { id: 2, reportType: 'MoU' },
+    { id: 1, reportType: '' },
+  ]);
 });
 
 test('creating without ?project= stops rather than posting an orphan', async () => {
@@ -75,7 +75,7 @@ describe('creating a report', () => {
     render(<CSRReportFormPage />);
 
     await userEvent.type(screen.getByLabelText(/report name/i), 'Q2 Utilisation Statement');
-    await userEvent.selectOptions(screen.getByLabelText(/report type/i), 'Overall');
+    await userEvent.type(screen.getByLabelText(/report type/i), 'Overall');
     await userEvent.type(screen.getByLabelText(/or paste a link/i), 'https://drive.example.com/q2');
     await userEvent.click(screen.getByRole('button', { name: /save/i }));
 
@@ -91,13 +91,34 @@ describe('creating a report', () => {
     );
   });
 
-  test('report types come from the Admin catalogue, not a list in the form', async () => {
+  test('the report type is typed, with types already used offered once each', async () => {
+    const { container } = render(<CSRReportFormPage />);
+    const box = screen.getByLabelText(/report type/i);
+    expect(box).toHaveAttribute('type', 'text');
+    expect(box).toHaveAttribute('list', 'r-type-used');
+    expect(box).toHaveAccessibleDescription('Optional. Types already used on other reports are suggested.');
+    // eslint-disable-next-line testing-library/no-container, testing-library/no-node-access
+    const list = () => Array.from(container.querySelectorAll('#r-type-used option')).map((o) => o.value);
+    await waitFor(() => expect(list()).toEqual(['MoU', 'Progress Report']));
+  });
+
+  test('a type nobody used before is sent as typed', async () => {
+    csrAPI.reports.create.mockResolvedValue({});
     render(<CSRReportFormPage />);
-    const select = screen.getByLabelText(/report type/i);
-    const options = within(select).getAllByRole('option');
-    expect(options.map((o) => o.textContent))
-      .toEqual(['—', 'Trial', 'Workshop', 'Overall', 'Annual Impact Review']);
-    expect(select).toHaveAccessibleDescription('Managed in Admin > Report Types.');
+    await userEvent.type(screen.getByLabelText(/report name/i), 'Field visit');
+    await userEvent.type(screen.getByLabelText(/report type/i), 'Field Notes');
+    await userEvent.type(screen.getByLabelText(/or paste a link/i), 'https://drive.example.com/f');
+    await userEvent.click(screen.getByRole('button', { name: /save/i }));
+    await waitFor(() => expect(csrAPI.reports.create).toHaveBeenCalled());
+    expect(csrAPI.reports.create.mock.calls[0][0].reportType).toBe('Field Notes');
+  });
+
+  test('the form still works when the suggestions cannot load', async () => {
+    csrAPI.reports.getAll.mockRejectedValue(new Error('offline'));
+    render(<CSRReportFormPage />);
+    const box = screen.getByLabelText(/report type/i);
+    await userEvent.type(box, 'MoU');
+    expect(box).toHaveValue('MoU');
   });
 
   test('the fields run name, type, attach, date, show to funder, then activity under More', async () => {
@@ -132,7 +153,7 @@ describe('editing a report', () => {
     expect(screen.getByDisplayValue('https://drive.example.com/x')).toBeInTheDocument();
   });
 
-  test('a type Admin has since retired stays selected on that report', async () => {
+  test('an edited report shows the type it holds', async () => {
     csrAPI.reports.getById.mockResolvedValue({ ...REPORT, reportType: 'Training Programme' });
     render(<CSRReportFormPage />);
     await screen.findByDisplayValue('Nashik Trial Summary');
