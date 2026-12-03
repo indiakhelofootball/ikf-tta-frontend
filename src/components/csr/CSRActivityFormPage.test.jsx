@@ -37,17 +37,16 @@ jest.mock('../../services/api', () => ({
 // is still in it and one added since is not, so a form that read it instead of
 // the server would show the wrong list.
 jest.mock('../../utils/adminStorage', () => ({
-  getWorkshopNames: () => [{ id: 1, name: 'Career Guidance' }, { id: 9, name: 'Retired Workshop' }],
-  getTrainingProgrammes: () => [{ id: 2, name: 'Financial Literacy' }],
+  getTrainingProgrammes: () => [{ id: 1, name: 'Career Guidance' }, { id: 9, name: 'Retired Workshop' }],
 }));
 
 jest.mock('../../hooks/useConfigVersion', () => ({ __esModule: true, default: () => 0 }));
 
 const { csrAPI, trialsAPI, configAPI } = require('../../services/api');
 
+// D-044: one list, Programmes & Workshops, feeds both pickers.
 const SERVER_LISTS = {
-  workshop_name: [{ id: 1, value: 'Career Guidance' }],
-  training_programme: [{ id: 2, value: 'Financial Literacy' }],
+  training_programme: [{ id: 1, value: 'Career Guidance' }, { id: 2, value: 'Financial Literacy' }],
 };
 
 const typesLoaded = () => waitFor(
@@ -723,7 +722,7 @@ describe('Admin lists are fetched when the form opens', () => {
     mockSearch = new URLSearchParams({ project: '11' });
     const workshops = deferred();
     configAPI.getByCategory.mockImplementation((category) => (
-      category === 'workshop_name' ? workshops.promise : Promise.resolve(SERVER_LISTS[category] || [])
+      category === 'training_programme' ? workshops.promise : Promise.resolve(SERVER_LISTS[category] || [])
     ));
     render(<CSRActivityFormPage />);
     await typesLoaded();
@@ -740,13 +739,14 @@ describe('Admin lists are fetched when the form opens', () => {
     expect(picker).toHaveAccessibleDescription('For a workshop activity. Leave blank otherwise.');
     expect(screen.getByRole('button', { name: /save/i })).toBeEnabled();
     expect(await listOf(picker)()).toEqual(['Career Guidance', 'Goal Setting']);
-    expect(configAPI.getByCategory).toHaveBeenCalledWith('workshop_name');
+    expect(configAPI.getByCategory).toHaveBeenCalledWith('training_programme');
+    expect(configAPI.getByCategory).not.toHaveBeenCalledWith('workshop_name');
   });
 
   test('a workshop added in Admin after login is offered, and one retired since is not', async () => {
     mockSearch = new URLSearchParams({ project: '11' });
     configAPI.getByCategory.mockImplementation((category) => Promise.resolve(
-      category === 'workshop_name'
+      category === 'training_programme'
         ? [{ id: 1, value: 'Career Guidance' }, { id: 4, value: 'Added After Login' }]
         : SERVER_LISTS[category] || [],
     ));
@@ -779,7 +779,7 @@ describe('Admin lists are fetched when the form opens', () => {
   test('a failed fetch says so with Retry, keeps Save disabled, and Retry loads the list', async () => {
     mockSearch = new URLSearchParams({ project: '11' });
     configAPI.getByCategory.mockImplementation((category) => (
-      category === 'workshop_name'
+      category === 'training_programme'
         ? Promise.reject(new Error('Network error'))
         : Promise.resolve(SERVER_LISTS[category] || [])
     ));
@@ -801,14 +801,30 @@ describe('Admin lists are fetched when the form opens', () => {
     await waitFor(() => expect(picker).toBeEnabled());
     expect(screen.queryByRole('alert')).toBeNull();
     expect(screen.getByRole('button', { name: /save/i })).toBeEnabled();
-    expect(await listOf(picker)()).toEqual(['Career Guidance']);
+    expect(await listOf(picker)()).toEqual(['Career Guidance', 'Financial Literacy']);
+  });
+
+  test('with no entries yet, both pickers point at CSR > Programmes & Workshops', async () => {
+    mockSearch = new URLSearchParams({ project: '11' });
+    csrAPI.activityTypes.getAll.mockResolvedValue([...TYPES, { id: 12, name: 'Coach Training', isMaster: false }]);
+    configAPI.getByCategory.mockResolvedValue([]);
+    render(<CSRActivityFormPage />);
+    await typesLoaded();
+
+    await pick(/activity type/i, 'Career Workshop');
+    await waitFor(() => expect(screen.getByLabelText(/^workshop$/i))
+      .toHaveAccessibleDescription('No workshops yet. They are added in CSR > Programmes & Workshops.'));
+
+    await pick(/activity type/i, 'Coach Training');
+    await waitFor(() => expect(screen.getByLabelText(/training programme/i))
+      .toHaveAccessibleDescription('No training programmes yet. They are added in CSR > Programmes & Workshops.'));
   });
 
   test('a failed workshop list does not hold up a type that has no workshop field', async () => {
     mockSearch = new URLSearchParams({ project: '11' });
     csrAPI.activities.create.mockResolvedValue({});
     configAPI.getByCategory.mockImplementation((category) => (
-      category === 'workshop_name'
+      category === 'training_programme'
         ? Promise.reject(new Error('Network error'))
         : Promise.resolve(SERVER_LISTS[category] || [])
     ));
@@ -824,7 +840,7 @@ describe('Admin lists are fetched when the form opens', () => {
     mockParams = { id: '5' };
     const workshops = deferred();
     configAPI.getByCategory.mockImplementation((category) => (
-      category === 'workshop_name' ? workshops.promise : Promise.resolve(SERVER_LISTS[category] || [])
+      category === 'training_programme' ? workshops.promise : Promise.resolve(SERVER_LISTS[category] || [])
     ));
     csrAPI.activities.getById.mockResolvedValue({
       ...ACTIVITY, activityTypeId: 11, workshopId: 4, workshopName: 'Goal Setting (removed in TTA)',

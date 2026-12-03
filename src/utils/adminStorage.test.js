@@ -209,37 +209,32 @@ describe('partner categories', () => {
   });
 });
 
-// The two catalogs CSR reads and TTA owns. The save pair lives here and not in
-// the CSR app on purpose; the spec puts catalog maintenance under TTA Admin.
-describe('CSR activity catalogs', () => {
-  test('the login refresh asks the API for both catalogs', async () => {
+// D-044: Programmes & Workshops is one list (training_programme), kept on a
+// CSR page; the old workshop_name list is gone.
+describe('CSR activity catalog', () => {
+  test('the login refresh asks for the merged list and never the old workshop list', async () => {
     configAPI.getByCategory.mockResolvedValue([]);
     const store = loadStore();
 
     await store.refreshAllFromAPI();
 
-    expect(configAPI.getByCategory).toHaveBeenCalledWith('workshop_name');
     expect(configAPI.getByCategory).toHaveBeenCalledWith('training_programme');
+    expect(configAPI.getByCategory).not.toHaveBeenCalledWith('workshop_name');
   });
 
-  test('neither catalog carries a seed, so an empty list reads as empty', async () => {
+  test('the list carries no seed, so an empty list reads as empty', async () => {
     const store = loadStore();
 
-    expect(store.getWorkshopNameList()).toEqual([]);
     expect(store.getTrainingProgrammeList()).toEqual([]);
   });
 
-  test('saving writes each catalog under its own category', async () => {
+  test('saving writes under training_programme', async () => {
     configAPI.getByCategory.mockResolvedValue([]);
     const store = loadStore();
     await store.refreshAllFromAPI();
 
-    await store.addConfigOption('workshopNames', { id: 'local-1', name: 'Goalkeeping Clinic', comment: '' });
     await store.addConfigOption('trainingProgrammes', { id: 'local-2', name: 'Coach Level 1', comment: '' });
 
-    expect(configAPI.bulk).toHaveBeenCalledWith([
-      expect.objectContaining({ category: 'workshop_name', value: 'Goalkeeping Clinic' }),
-    ]);
     expect(configAPI.bulk).toHaveBeenCalledWith([
       expect.objectContaining({ category: 'training_programme', value: 'Coach Level 1' }),
     ]);

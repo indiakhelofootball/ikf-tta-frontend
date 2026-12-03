@@ -56,3 +56,8 @@ test('a super admin gets Switch to TTA', () => {
   renderAs('SUPER_ADMIN', {});
   expect(screen.getByText('Switch to TTA')).toBeInTheDocument();
 });
+
+test('a CSR operator finds Programmes & Workshops in the rail (D-044)', () => {
+  renderAs('CSR_OPS', { csr: true });
+  expect(screen.getByRole('link', { name: /Programmes & Workshops/ })).toHaveAttribute('href', '/csr/programmes');
+});

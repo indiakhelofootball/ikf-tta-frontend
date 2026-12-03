@@ -51,8 +51,6 @@ const CONFIG_CATEGORIES = {
   accountTypes: 'account_type',
   courierItems: 'courier_item',
   partnerCategories: 'partner_category',
-  workshopNames: 'workshop_name',
-  trainingProgrammes: 'training_programme',
   funderOrganisations: 'csr_funder',
 };
 
@@ -104,9 +102,10 @@ function ListLoadState({ status, label, onRetry }) {
   );
 }
 
-function OptionPanel({
+export function OptionPanel({
   title, subtitle, items, onSave, onRename = null, autoCode = false,
   status = 'loaded', onRetry, onDeleteRequest = null, notice = '', onNoticeClose,
+  readOnly = false,
 }) {
   const list = items;
   const ready = status === 'loaded';
@@ -266,20 +265,22 @@ function OptionPanel({
                         {item.name}
                       </Typography>
                     </Box>
-                    <Stack direction="row" spacing={0.5} sx={{ flexShrink: 0, ml: 1.5 }}>
-                      <Tooltip title="Edit">
-                        <IconButton size="small" onClick={() => startEdit(item)}
-                          sx={{ color: '#64748b', '&:hover': { bgcolor: '#f1f5f9', color: '#4f46e5' } }}>
-                          <EditIcon sx={{ fontSize: 16 }} />
-                        </IconButton>
-                      </Tooltip>
-                      <Tooltip title="Delete">
-                        <IconButton size="small" onClick={() => handleDelete(item)}
-                          sx={{ color: '#5A6B82', '&:hover': { bgcolor: '#fef2f2', color: '#ef4444' } }}>
-                          <DeleteIcon sx={{ fontSize: 16 }} />
-                        </IconButton>
-                      </Tooltip>
-                    </Stack>
+                    {!readOnly && (
+                      <Stack direction="row" spacing={0.5} sx={{ flexShrink: 0, ml: 1.5 }}>
+                        <Tooltip title="Edit">
+                          <IconButton size="small" onClick={() => startEdit(item)}
+                            sx={{ color: '#64748b', '&:hover': { bgcolor: '#f1f5f9', color: '#4f46e5' } }}>
+                            <EditIcon sx={{ fontSize: 16 }} />
+                          </IconButton>
+                        </Tooltip>
+                        <Tooltip title="Delete">
+                          <IconButton size="small" onClick={() => handleDelete(item)}
+                            sx={{ color: '#5A6B82', '&:hover': { bgcolor: '#fef2f2', color: '#ef4444' } }}>
+                            <DeleteIcon sx={{ fontSize: 16 }} />
+                          </IconButton>
+                        </Tooltip>
+                      </Stack>
+                    )}
                   </Stack>
                 )}
               </Box>
@@ -288,43 +289,47 @@ function OptionPanel({
         )}
       </Box>
 
-      <Divider sx={{ mx: 3.5, my: 2, borderColor: '#f0f0f0' }} />
+      {!readOnly && (
+        <>
+          <Divider sx={{ mx: 3.5, my: 2, borderColor: '#f0f0f0' }} />
 
-      {/* Add new */}
-      <Box sx={{ px: 3.5, pb: 3 }}>
-        <Typography sx={{ fontSize: '0.78rem', fontWeight: 700, color: '#5A6B82', textTransform: 'uppercase', letterSpacing: '0.06em', mb: 1.5 }}>
-          Add New
-        </Typography>
-        {dupeError && (
-          <Alert severity="warning" sx={{ mb: 1.5, borderRadius: '12px', py: 0 }}>
-            {dupeError}
-          </Alert>
-        )}
-        <Box sx={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: 1.5, alignItems: 'flex-start' }}>
-          <TextField
-            size="small" fullWidth
-            value={newName}
-            onChange={(e) => { setNewName(e.target.value); setDupeError(''); }}
-            placeholder="Option name"
-            sx={fieldSx}
-            onKeyDown={(e) => { if (e.key === 'Enter') handleAdd(); }}
-          />
-          <Button
-            variant="contained"
-            onClick={handleAdd}
-            disabled={!newName.trim() || !ready}
-            startIcon={<AddIcon sx={{ fontSize: '0.95rem' }} />}
-            sx={{
-              bgcolor: '#6366f1', color: '#fff', borderRadius: '12px',
-              textTransform: 'none', fontWeight: 700, boxShadow: 'none', whiteSpace: 'nowrap',
-              '&:hover': { bgcolor: '#4f46e5', boxShadow: 'none' },
-              '&.Mui-disabled': { bgcolor: '#e0e0e0', color: '#9e9e9e' },
-            }}
-          >
-            Add
-          </Button>
-        </Box>
-      </Box>
+          {/* Add new */}
+          <Box sx={{ px: 3.5, pb: 3 }}>
+            <Typography sx={{ fontSize: '0.78rem', fontWeight: 700, color: '#5A6B82', textTransform: 'uppercase', letterSpacing: '0.06em', mb: 1.5 }}>
+              Add New
+            </Typography>
+            {dupeError && (
+              <Alert severity="warning" sx={{ mb: 1.5, borderRadius: '12px', py: 0 }}>
+                {dupeError}
+              </Alert>
+            )}
+            <Box sx={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: 1.5, alignItems: 'flex-start' }}>
+              <TextField
+                size="small" fullWidth
+                value={newName}
+                onChange={(e) => { setNewName(e.target.value); setDupeError(''); }}
+                placeholder="Option name"
+                sx={fieldSx}
+                onKeyDown={(e) => { if (e.key === 'Enter') handleAdd(); }}
+              />
+              <Button
+                variant="contained"
+                onClick={handleAdd}
+                disabled={!newName.trim() || !ready}
+                startIcon={<AddIcon sx={{ fontSize: '0.95rem' }} />}
+                sx={{
+                  bgcolor: '#6366f1', color: '#fff', borderRadius: '12px',
+                  textTransform: 'none', fontWeight: 700, boxShadow: 'none', whiteSpace: 'nowrap',
+                  '&:hover': { bgcolor: '#4f46e5', boxShadow: 'none' },
+                  '&.Mui-disabled': { bgcolor: '#e0e0e0', color: '#9e9e9e' },
+                }}
+              >
+                Add
+              </Button>
+            </Box>
+          </Box>
+        </>
+      )}
     </Paper>
   );
 }
@@ -1155,20 +1160,6 @@ export default function AdminPage() {
               {...listProps('partnerCategories')}
               onSave={handleSave('partnerCategories')}
               onRename={handleVendorTagRename('partner_category', 'partnerCategories')}
-            />
-            <OptionPanel
-              title="Workshop Names"
-              subtitle="The workshops CSR staff can pick from when logging a workshop activity. CSR reads this list and cannot edit it, so a workshop only exists once it is added here. Renaming one updates every activity that references it."
-              {...listProps('workshopNames')}
-              onSave={handleSave('workshopNames')}
-              onRename={handleCatalogRename('workshop_name', 'workshop', 'workshopNames')}
-            />
-            <OptionPanel
-              title="Training Programmes"
-              subtitle="The training programmes CSR staff can pick from when logging a training activity. Same rule: CSR reads this list and cannot edit it. Renaming one updates every activity that references it."
-              {...listProps('trainingProgrammes')}
-              onSave={handleSave('trainingProgrammes')}
-              onRename={handleCatalogRename('training_programme', 'training programme', 'trainingProgrammes')}
             />
             <OptionPanel
               title="Activity Types"

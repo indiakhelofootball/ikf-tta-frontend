@@ -126,7 +126,7 @@ test('the CSR lists, Activity Types and Contacts load the same way', async () =>
   render(<AdminPage />);
   fireEvent.click(screen.getByText('CSR'));
 
-  ['Funder Organisations', 'Workshop Names', 'Activity Types', 'Contacts'].forEach((title) => {
+  ['Funder Organisations', 'CSR Partner Types', 'Activity Types', 'Contacts'].forEach((title) => {
     expect(within(panelTitled(title)).getByText('Loading…')).toBeInTheDocument();
   });
   expect(screen.queryByText('No options added yet.')).not.toBeInTheDocument();
