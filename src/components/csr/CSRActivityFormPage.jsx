@@ -201,8 +201,9 @@ export default function CSRActivityFormPage() {
     return () => { active = false; };
   }, []);
 
-  const workshopList = useFreshConfigList('workshop_name');
+  // D-044: workshops and training programmes are one list, Programmes & Workshops.
   const programmeList = useFreshConfigList('training_programme');
+  const workshopList = programmeList;
   const workshops = workshopList.items;
   const programmes = programmeList.items;
 
@@ -582,7 +583,7 @@ export default function CSRActivityFormPage() {
                 />
                 <ConfigListHelp id="a-workshop-help" list={workshopList} noun="workshops">
                   {workshops.length === 0
-                    ? 'No workshops yet. They are added in Admin > CSR > Workshop Names, by an admin.'
+                    ? 'No workshops yet. They are added in CSR > Programmes & Workshops.'
                     : 'For a workshop activity. Leave blank otherwise.'}
                 </ConfigListHelp>
               </div>
@@ -603,7 +604,7 @@ export default function CSRActivityFormPage() {
                 />
                 <ConfigListHelp id="a-programme-help" list={programmeList} noun="training programmes">
                   {programmes.length === 0
-                    ? 'No training programmes yet. They are added in Admin > CSR > Training Programmes, by an admin.'
+                    ? 'No training programmes yet. They are added in CSR > Programmes & Workshops.'
                     : 'For a multi-month training. Pair it with the start and end dates above.'}
                 </ConfigListHelp>
               </div>

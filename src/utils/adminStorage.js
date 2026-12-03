@@ -15,7 +15,6 @@ const CATEGORY_MAP = {
   accountTypes: 'account_type',
   courierItems: 'courier_item',
   partnerCategories: 'partner_category',
-  workshopNames: 'workshop_name',
   trainingProgrammes: 'training_programme',
   funderOrganisations: 'csr_funder',
 };
@@ -32,7 +31,6 @@ const _cache = {
   accountTypes: null,
   courierItems: null,
   partnerCategories: null,
-  workshopNames: null,
   trainingProgrammes: null,
   funderOrganisations: null,
 };
@@ -52,7 +50,6 @@ const _status = {
   accountTypes: 'idle',
   courierItems: 'idle',
   partnerCategories: 'idle',
-  workshopNames: 'idle',
   trainingProgrammes: 'idle',
   funderOrganisations: 'idle',
 };
@@ -69,9 +66,8 @@ const DEFAULTS = {
   // No seed. A partner category is a real classification an admin defined; a
   // made-up default would flag vendors into a category nobody agreed to.
   partnerCategories: [],
-  // No seeds, for the same reason. A workshop name is a real entry an admin
+  // No seed, for the same reason. A programme is a real entry CSR staff
   // created; a default would offer CSR something that never happened.
-  workshopNames: [],
   trainingProgrammes: [],
   // No seed: a funder is a real organisation an admin added, and a grant
   // stores the row's id.
@@ -369,22 +365,13 @@ export function getPartnerCategoryNames() {
   return getPartnerCategories().map(item => item.name);
 }
 
-// The two CSR activity catalogs. TTA owns them; CSR only reads them, so the
-// writes go through TTA Admin and deliberately do not exist in the CSR app.
+// Programmes & Workshops (D-044): one list that feeds both the Workshop and
+// the Training Programme picker on a CSR activity, kept on CSR's own page.
 //
-// A rename of either MUST go through configAPI.rename, not through the bulk
-// write. CSRActivity.workshop and .training_programme are ForeignKeys to the
+// A rename MUST go through configAPI.rename, not through the bulk write.
+// CSRActivity.workshop and .training_programme are ForeignKeys to the
 // ConfigOption row, and bulk adds the new name as a second row, which would
-// leave the activity pointing at the old row. AdminPage wires onRename for
-// exactly this reason.
-export function getWorkshopNames() {
-  return getFromCache('workshopNames');
-}
-
-export function getWorkshopNameList() {
-  return getWorkshopNames().map(item => item.name);
-}
-
+// leave the activity pointing at the old row.
 export function getTrainingProgrammes() {
   return getFromCache('trainingProgrammes');
 }

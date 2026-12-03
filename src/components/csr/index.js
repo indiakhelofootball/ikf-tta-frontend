@@ -13,6 +13,7 @@ export { default as CSRPartnersPage } from './CSRPartnersPage';
 export { default as CSRContactsPage } from './CSRContactsPage';
 export { default as CSRPartnerFormPage } from './CSRPartnerFormPage';
 export { default as CSRPartnerDetailPage } from './CSRPartnerDetailPage';
+export { default as CSRProgrammesPage } from './CSRProgrammesPage';
 export { default as CSRClientsPage } from './CSRClientsPage';
 export { default as CSRBrandingPage } from './CSRBrandingPage';
 export { default as CSRAccountPage } from './CSRAccountPage';
