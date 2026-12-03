@@ -736,6 +736,8 @@ export default function CSRProjectDetailPage() {
   ].filter(Boolean).join(', and ');
   const sanctioned = Number(project?.sanctionedAmount) || 0;
   const freeze = certificateFreezeState(project);
+  // The server refuses every expense write on a Closed grant.
+  const grantClosed = String(project?.status || '').toLowerCase() === 'closed';
 
   // This tab never sorted: it shows the server's order, which is newest first.
   // The default leaves that array untouched, so nobody who ignores the control
@@ -1311,12 +1313,18 @@ export default function CSRProjectDetailPage() {
             }
           >
             {freeze.description}
-            {freeze.frozen && (
+            {grantClosed && (
               <Typography variant="caption" component="div">
-                Tagging further expenses will not change this certificate.
+                This grant is Closed. Reopen it to change its expenses.
               </Typography>
             )}
           </Alert>
+          {grantClosed && project.certificateDrift && (
+            <Alert severity="warning" className="pt-alert">
+              Since this certificate was frozen, the grant&apos;s expenses have changed (for example a
+              payment bounced). Reopen and close the grant to issue a corrected certificate.
+            </Alert>
+          )}
           <Stack
             direction={{ xs: 'column', sm: 'row' }} spacing={1}
             sx={{ mb: 2, justifyContent: 'space-between', alignItems: { sm: 'center' } }}
@@ -1343,7 +1351,7 @@ export default function CSRProjectDetailPage() {
               )}
             </Box>
             <Stack direction="row" spacing={1}>
-              {canEditCert && (
+              {canEditCert && !grantClosed && (
                 <Button size="small" startIcon={<AddIcon />} onClick={() => navigate(`/csr/expenses/new?project=${id}`)}>
                   Tag Expense
                 </Button>
@@ -1403,7 +1411,7 @@ export default function CSRProjectDetailPage() {
                         only ever returned a 403 — and it looked fine in testing
                         precisely because the owner tests as super-admin. The
                         server rule is the correct one; the button was the bug. */}
-                    {isSuper && (
+                    {isSuper && !grantClosed && (
                       <button
                         type="button" className="ico r"
                         title="Remove tag (super-admin only — tags are audit-bound)"

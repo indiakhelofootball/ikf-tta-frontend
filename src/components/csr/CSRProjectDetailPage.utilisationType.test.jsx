@@ -127,7 +127,7 @@ test('a refused save says so and keeps what was typed', async () => {
 
 test('a frozen certificate labels the type for the next issue', async () => {
   csrAPI.projects.getById.mockResolvedValue({
-    ...PROJECT, certificateVersion: 1, certificateFrozenAt: '2026-10-01T10:00:00Z',
+    ...PROJECT, status: 'Closed', certificateVersion: 1, certificateFrozenAt: '2026-10-01T10:00:00Z',
   });
   render(<CSRProjectDetailPage />);
   expect(await screen.findByLabelText('Certificate type for the next issue')).toBeInTheDocument();

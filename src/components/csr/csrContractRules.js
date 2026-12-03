@@ -87,19 +87,29 @@ export const formatFrozenAt = (value) => {
 };
 
 // A frozen certificate is a different document from a live one: its figures no
-// longer move. The UI has to say which of the two the operator is looking at.
+// longer move. The server serves the snapshot only while the grant is Closed, so
+// a reopened grant still carrying its last frozen time is live again.
 export const certificateFreezeState = (project) => {
   const frozenAt = project?.certificateFrozenAt || null;
   const version = Number(project?.certificateVersion) || 0;
-  const frozen = Boolean(frozenAt);
+  const closed = String(project?.status || '').toLowerCase() === 'closed';
+  const frozen = closed && Boolean(frozenAt);
+  const reopened = !closed && Boolean(frozenAt);
+  const frozenAtLabel = formatFrozenAt(frozenAt);
+  let description = 'Figures update as expenses are tagged and payments complete.';
+  if (frozen) {
+    description = `Figures were locked on ${frozenAtLabel} and no longer change.`;
+  } else if (reopened) {
+    description = `Reopened: figures are live again. Last frozen as v${version} on ${frozenAtLabel}; `
+      + `closing again issues v${version + 1}.`;
+  }
   return {
     frozen,
+    reopened,
     version,
     frozenAt,
-    frozenAtLabel: formatFrozenAt(frozenAt),
+    frozenAtLabel,
     label: frozen ? `Frozen · v${version}` : 'Live',
-    description: frozen
-      ? `Figures were locked on ${formatFrozenAt(frozenAt)} and no longer change.`
-      : 'Figures update as expenses are tagged and payments complete.',
+    description,
   };
 };

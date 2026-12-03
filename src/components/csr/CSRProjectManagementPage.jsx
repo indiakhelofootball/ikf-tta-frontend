@@ -18,6 +18,7 @@ import ConfirmDialog from '../common/ConfirmDialog';
 import { csrAPI } from '../../services/api';
 import useGrants from '../../auth/useGrants';
 import useRefetchOnFocus from '../../hooks/useRefetchOnFocus';
+import { certificateFreezeState } from './csrContractRules';
 import '../../styles/csrDesign.css';
 
 // Five rows, fixed. Three grants fit the panel today and forty will not; the
@@ -403,7 +404,7 @@ export default function CSRProjectManagementPage() {
                       "contract" is what CSRContractManagementPage/Modal
                       already call it. */}
                   <Fact label="Contract" value={selectedContract ? (selectedContract.reference || selectedContract.title) : null} />
-                  <Fact label="Certificate" value={selected.certificateFrozenAt ? 'Frozen' : 'Live'} />
+                  <Fact label="Certificate" value={certificateFreezeState(selected).frozen ? 'Frozen' : 'Live'} />
                 </div>
 
                 <div className="blocks">

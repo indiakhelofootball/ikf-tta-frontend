@@ -83,12 +83,35 @@ describe('certificateFreezeState', () => {
 
   test('reports the version once frozen', () => {
     const s = certificateFreezeState({
+      status: 'Closed',
       certificateFrozenAt: '2026-08-01T10:00:00Z',
       certificateVersion: 2,
     });
     expect(s.frozen).toBe(true);
     expect(s.label).toBe('Frozen · v2');
     expect(s.frozenAtLabel).not.toBe('');
+  });
+
+  test('a reopened grant reads as Live and names the version closing would issue', () => {
+    const s = certificateFreezeState({
+      status: 'Active',
+      certificateFrozenAt: '2026-08-01T10:00:00Z',
+      certificateVersion: 2,
+    });
+    expect(s.frozen).toBe(false);
+    expect(s.reopened).toBe(true);
+    expect(s.label).toBe('Live');
+    expect(s.description).toBe(
+      `Reopened: figures are live again. Last frozen as v2 on ${s.frozenAtLabel}; `
+      + 'closing again issues v3.',
+    );
+  });
+
+  test('a Closed grant with no frozen time yet is not reported as frozen', () => {
+    const s = certificateFreezeState({ status: 'Closed', certificateFrozenAt: null });
+    expect(s.frozen).toBe(false);
+    expect(s.reopened).toBe(false);
+    expect(s.label).toBe('Live');
   });
 
   test('tolerates a missing project', () => {
