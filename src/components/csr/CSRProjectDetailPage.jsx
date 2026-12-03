@@ -13,6 +13,7 @@ import {
 
 import CSRProjectDetailView, { ttaProjectIdentity } from './CSRProjectDetailView';
 import CSRContractManagementPage from './CSRContractManagementPage';
+import CSRGrantFunderTab from './CSRGrantFunderTab';
 import ConfirmDialog from '../common/ConfirmDialog';
 import { certificateFreezeState } from './csrContractRules';
 import { DEFAULT_REPORT_SORT, reportDisplayName, reportSortOptions, sortReports } from './reportSort';
@@ -277,8 +278,11 @@ export default function CSRProjectDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
-  const { canEdit, canView, isSuper } = useGrants();
+  const { canEdit, canView, isSuper, isAdminRole } = useGrants();
   const editable = canEdit('csr');
+  // Funder logins and branding are admin-only on the server, as on the
+  // Funders and Branding pages, so the tab follows the role, not the grant.
+  const showFunderTab = isAdminRole;
   // Seeing the spend and controlling it are different jobs. The CSR manager reads
   // the utilisation total; only the finance-side csr_certificate holder tags or
   // untags (05-22: "We will show it in finance, not in CSR" / "if you tag him from
@@ -868,6 +872,14 @@ export default function CSRProjectDetailPage() {
       >
         Preview as funder
       </Button>
+      {editable && (
+        <Button
+          size="small" variant="outlined" sx={{ mb: 2, ml: 1 }}
+          onClick={() => navigate(`/csr/projects/${id}/edit`, { state: { returnTo: `/csr/${id}` } })}
+        >
+          Edit grant
+        </Button>
+      )}
       {isSuper && (
         <Button
           size="small" variant="outlined" color="error" sx={{ mb: 2, ml: 1 }}
@@ -877,7 +889,9 @@ export default function CSRProjectDetailPage() {
         </Button>
       )}
 
-      <Tabs value={Math.min(tab, canViewCert ? 6 : 5)} onChange={(e, v) => setTab(v)} variant="scrollable" scrollButtons={false} sx={{ mb: 2 }}>
+      <Tabs
+        value={showFunderTab && tab === GRANT_TABS.funder ? tab : Math.min(tab, canViewCert ? 6 : 5)}
+        onChange={(e, v) => setTab(v)} variant="scrollable" scrollButtons={false} sx={{ mb: 2 }}>
         <Tab label="Overview" />
         <Tab label={tabCount('Contacts', contacts, listFailed.contacts)} />
         <Tab label={tabCount('Activities', activities, listFailed.activities)} />
@@ -885,6 +899,7 @@ export default function CSRProjectDetailPage() {
         <Tab label="Contracts" />
         <Tab label={tabCount('Athletes', athletes, listFailed.athletes)} />
         {canViewCert && <Tab label="Utilisation" />}
+        {showFunderTab && <Tab label="Funder" value={GRANT_TABS.funder} />}
       </Tabs>
 
       {tab === 0 && (
@@ -1239,6 +1254,8 @@ export default function CSRProjectDetailPage() {
       )}
 
       {tab === 4 && <CSRContractManagementPage projectId={id} />}
+
+      {tab === GRANT_TABS.funder && showFunderTab && <CSRGrantFunderTab projectId={project.id} />}
 
       {tab === GRANT_TABS.utilisation && canViewCert && (
         <Box>

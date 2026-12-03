@@ -9,8 +9,8 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 
 import { csrAPI } from '../../services/api';
-import { getPartnerCategories } from '../../utils/adminStorage';
-import useConfigVersion from '../../hooks/useConfigVersion';
+import useFreshConfigList from './useFreshConfigList';
+import ConfigListHelp from './ConfigListHelp';
 import CSRCombobox from './CSRCombobox';
 import PartnerTTASummary from './PartnerTTASummary';
 import '../../styles/csrDesign.css';
@@ -41,9 +41,8 @@ export default function CSRPartnerFormPage() {
   const [loadFailed, setLoadFailed] = useState(false);
   const [saving, setSaving] = useState(false);
 
-  const cfgVersion = useConfigVersion();
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const partnerCategories = useMemo(() => getPartnerCategories(), [cfgVersion]);
+  const categoryList = useFreshConfigList('partner_category');
+  const partnerCategories = categoryList.items;
 
   useEffect(() => {
     let cancelled = false;
@@ -228,7 +227,7 @@ export default function CSRPartnerFormPage() {
             aria-invalid={errors.partnerCategoryIds ? true : undefined}
           >
             <legend>Partner types <span className="pform-req" aria-hidden="true">*</span></legend>
-            {categoryChoices.length > 0 && (
+            {categoryList.status === 'ready' && categoryChoices.length > 0 && (
               <div className="pform-cities">
                 {categoryChoices.map((c) => (
                   <label key={c.id} className="chk">
@@ -242,9 +241,12 @@ export default function CSRPartnerFormPage() {
                 ))}
               </div>
             )}
-            <p id="p-category-help" className={`pform-help${errors.partnerCategoryIds ? ' bad' : ''}`}>
+            <ConfigListHelp
+              id="p-category-help" list={categoryList} noun="partner types"
+              bad={Boolean(errors.partnerCategoryIds)}
+            >
               {errors.partnerCategoryIds || categoryHelp}
-            </p>
+            </ConfigListHelp>
           </fieldset>
 
           {isEdit && (
@@ -266,7 +268,7 @@ export default function CSRPartnerFormPage() {
           <button type="button" className="ghostbtn" onClick={back} disabled={saving}>
             Cancel
           </button>
-          <button type="submit" className="newbtn" disabled={saving || blockedNoVendors}>
+          <button type="submit" className="newbtn" disabled={saving || blockedNoVendors || categoryList.status !== 'ready'}>
             {saving ? 'Saving…' : 'Save'}
           </button>
         </div>

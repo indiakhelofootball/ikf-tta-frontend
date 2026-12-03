@@ -4,7 +4,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import {
   Box, Container, Typography, Paper, Stack, TextField,
   Button, IconButton, Divider, Tooltip, Alert,
-  Chip, FormControlLabel, Switch,
+  Chip, FormControlLabel, Switch, CircularProgress,
 } from '@mui/material';
 import {
   Add as AddIcon,
@@ -21,24 +21,13 @@ import {
   VolunteerActivism as CSRIcon,
 } from '@mui/icons-material';
 import {
-  getProjectNames,
-  getSeasons,
-  getVendorTypes,
-  getEntityTypes,
-  getVendorNames,
-  getBankNames,
-  getAccountTypes,
-  getCourierItems,
-  getPartnerCategories,
-  getWorkshopNames,
-  getTrainingProgrammes,
-  getFunderOrganisations,
   refreshAllFromAPI,
   addConfigOption,
   editConfigOption,
   deleteConfigOption,
 } from '../../utils/adminStorage';
 import { configAPI, csrAPI } from '../../services/api';
+import ConfirmDialog from '../common/ConfirmDialog';
 
 const fieldSx = {
   '& .MuiOutlinedInput-root': { borderRadius: '12px', fontSize: '0.95rem' },
@@ -52,8 +41,75 @@ const localId = () => {
   return `local-${Date.now()}-${localSeq}`;
 };
 
-function OptionPanel({ title, subtitle, items, onSave, onRename = null, autoCode = false }) {
-  const [list, setList] = useState(items);
+const CONFIG_CATEGORIES = {
+  projectNames: 'project_name',
+  seasons: 'season',
+  vendorTypes: 'service_type',
+  entityTypes: 'entity_type',
+  vendorNames: 'vendor_name',
+  bankNames: 'bank_name',
+  accountTypes: 'account_type',
+  courierItems: 'courier_item',
+  partnerCategories: 'partner_category',
+  workshopNames: 'workshop_name',
+  trainingProgrammes: 'training_programme',
+  funderOrganisations: 'csr_funder',
+};
+
+const rowsOf = (data) => (Array.isArray(data) ? data : (data?.results || []));
+
+// Every list on this page is read from the server for this view. The shared
+// config cache is not used to fill it: before its load lands it holds seeds or
+// an empty list, which rendered as made-up options or "No options added yet."
+const LIST_FETCHERS = {
+  ...Object.fromEntries(Object.entries(CONFIG_CATEGORIES).map(([key, category]) => [
+    key,
+    () => configAPI.getByCategory(category).then((rows) => (rows || []).map((r) => ({
+      id: r.id, name: r.value, comment: r.comment || '',
+    }))),
+  ])),
+  activityTypes: () => csrAPI.activityTypes.getAll()
+    .then((data) => rowsOf(data).map((t) => ({ id: t.id, name: t.name }))),
+  people: () => csrAPI.people.getAll({ limit: 1000 }).then(rowsOf),
+};
+
+const LIST_LOADING = { status: 'loading', items: [] };
+const LIST_FAILED = { status: 'error', items: [] };
+
+const initialLists = () => Object.fromEntries(
+  Object.keys(LIST_FETCHERS).map((key) => [key, LIST_LOADING]),
+);
+
+function ListLoadState({ status, label, onRetry }) {
+  if (status === 'loading') {
+    return (
+      <Stack direction="row" spacing={1} alignItems="center" role="status" sx={{ py: 1.5 }}>
+        <CircularProgress size={16} sx={{ color: '#5A6B82' }} />
+        <Typography sx={{ fontSize: '0.85rem', color: '#5A6B82' }}>Loading…</Typography>
+      </Stack>
+    );
+  }
+  return (
+    <Alert
+      severity="error"
+      sx={{ borderRadius: '12px', alignItems: 'center' }}
+      action={(
+        <Button color="inherit" size="small" onClick={onRetry} sx={{ textTransform: 'none', fontWeight: 700 }}>
+          Retry
+        </Button>
+      )}
+    >
+      Could not load {label}. Check your connection and try again.
+    </Alert>
+  );
+}
+
+function OptionPanel({
+  title, subtitle, items, onSave, onRename = null, autoCode = false,
+  status = 'loaded', onRetry, onDeleteRequest = null, notice = '', onNoticeClose,
+}) {
+  const list = items;
+  const ready = status === 'loaded';
   const [newName, setNewName] = useState('');
   const [editingId, setEditingId] = useState(null);
   const [editName, setEditName] = useState('');
@@ -61,13 +117,10 @@ function OptionPanel({ title, subtitle, items, onSave, onRename = null, autoCode
 
   const [query, setQuery] = useState('');
 
-  useEffect(() => { setList(items); }, [items]);
-
   const needle = query.trim().toLowerCase();
   const shown = needle ? list.filter(item => item.name.toLowerCase().includes(needle)) : list;
 
   const persist = (action, updated) => {
-    setList(updated);
     onSave(action, updated);
   };
 
@@ -78,7 +131,7 @@ function OptionPanel({ title, subtitle, items, onSave, onRename = null, autoCode
 
   const handleAdd = () => {
     const name = newName.trim();
-    if (!name) return;
+    if (!name || !ready) return;
     if (isDuplicate(name)) {
       setDupeError(`"${name}" already exists.`);
       return;
@@ -97,6 +150,10 @@ function OptionPanel({ title, subtitle, items, onSave, onRename = null, autoCode
   };
 
   const handleDelete = (target) => {
+    if (onDeleteRequest) {
+      onDeleteRequest(target);
+      return;
+    }
     persist({ type: 'delete', item: target }, list.filter(item => item.id !== target.id));
   };
 
@@ -143,7 +200,12 @@ function OptionPanel({ title, subtitle, items, onSave, onRename = null, autoCode
 
       {/* Current items */}
       <Box sx={{ px: 3.5, pt: 2.5, pb: 1 }}>
-        {list.length > 0 && (
+        {notice && (
+          <Alert severity="error" onClose={onNoticeClose} sx={{ mb: 1.5, borderRadius: '12px' }}>
+            {notice}
+          </Alert>
+        )}
+        {ready && list.length > 0 && (
           <TextField
             size="small" fullWidth
             value={query}
@@ -153,7 +215,9 @@ function OptionPanel({ title, subtitle, items, onSave, onRename = null, autoCode
             slotProps={{ htmlInput: { 'aria-label': `Filter ${title}` } }}
           />
         )}
-        {list.length === 0 ? (
+        {!ready ? (
+          <ListLoadState status={status} label={title} onRetry={onRetry} />
+        ) : list.length === 0 ? (
           <Typography sx={{ fontSize: '0.85rem', color: '#5A6B82', py: 1.5 }}>
             No options added yet.
           </Typography>
@@ -248,7 +312,7 @@ function OptionPanel({ title, subtitle, items, onSave, onRename = null, autoCode
           <Button
             variant="contained"
             onClick={handleAdd}
-            disabled={!newName.trim()}
+            disabled={!newName.trim() || !ready}
             startIcon={<AddIcon sx={{ fontSize: '0.95rem' }} />}
             sx={{
               bgcolor: '#6366f1', color: '#fff', borderRadius: '12px',
@@ -266,22 +330,21 @@ function OptionPanel({ title, subtitle, items, onSave, onRename = null, autoCode
 }
 
 /* ── Vendor Name Panel (pure decoupled name list) ── */
-function VendorNamePanel({ items, onSave, onUpdate }) {
-  const [list, setList] = useState(items);
+function VendorNamePanel({ items, onSave, onUpdate, status = 'loaded', onRetry }) {
+  const list = items;
+  const ready = status === 'loaded';
   const [newName, setNewName] = useState('');
   const [editingId, setEditingId] = useState(null);
   const [editName, setEditName] = useState('');
   const [dupeError, setDupeError] = useState('');
   const [query, setQuery] = useState('');
 
-  useEffect(() => { setList(items); }, [items]);
-
   const needle = query.trim().toLowerCase();
   const shown = needle
     ? list.filter(item => item.name.toLowerCase().includes(needle))
     : list;
 
-  const persist = (action, updated) => { setList(updated); onSave(action, updated); };
+  const persist = (action, updated) => { onSave(action, updated); };
 
   const isDuplicate = (name, excludeId = null) => {
     const lower = name.toLowerCase().trim();
@@ -293,7 +356,7 @@ function VendorNamePanel({ items, onSave, onUpdate }) {
 
   const handleAdd = () => {
     const name = newName.trim();
-    if (!name) return;
+    if (!name || !ready) return;
     if (isDuplicate(name)) {
       setDupeError(`"${name}" already exists.`);
       return;
@@ -354,7 +417,7 @@ function VendorNamePanel({ items, onSave, onUpdate }) {
 
       {/* Current items */}
       <Box sx={{ px: 3.5, pt: 2.5, pb: 1 }}>
-        {list.length > 0 && (
+        {ready && list.length > 0 && (
           <TextField
             size="small" fullWidth
             value={query}
@@ -364,7 +427,9 @@ function VendorNamePanel({ items, onSave, onUpdate }) {
             slotProps={{ htmlInput: { 'aria-label': 'Filter vendor names' } }}
           />
         )}
-        {list.length === 0 ? (
+        {!ready ? (
+          <ListLoadState status={status} label="Vendor Names" onRetry={onRetry} />
+        ) : list.length === 0 ? (
           <Typography sx={{ fontSize: '0.85rem', color: '#5A6B82', py: 1.5 }}>No vendor names added yet.</Typography>
         ) : shown.length === 0 ? (
           <Typography sx={{ fontSize: '0.85rem', color: '#5A6B82', py: 1.5 }}>Nothing matches this filter.</Typography>
@@ -441,7 +506,7 @@ function VendorNamePanel({ items, onSave, onUpdate }) {
             onChange={(e) => { setNewName(e.target.value); setDupeError(''); }}
             placeholder="Vendor name" sx={fieldSx}
             onKeyDown={(e) => { if (e.key === 'Enter') handleAdd(); }} />
-          <Button variant="contained" onClick={handleAdd} disabled={!newName.trim()}
+          <Button variant="contained" onClick={handleAdd} disabled={!newName.trim() || !ready}
             startIcon={<AddIcon sx={{ fontSize: '0.95rem' }} />}
             sx={{
               bgcolor: '#6366f1', color: '#fff', borderRadius: '12px',
@@ -493,7 +558,8 @@ function PersonFields({ value, onChange, idPrefix, autoFocus = false, onEnter })
   );
 }
 
-function ContactsPanel({ items, onAdd, onUpdate, onDelete }) {
+function ContactsPanel({ items, onAdd, onUpdate, onDelete, status = 'loaded', onRetry }) {
+  const ready = status === 'loaded';
   const [draft, setDraft] = useState(EMPTY_PERSON);
   const [editingId, setEditingId] = useState(null);
   const [edit, setEdit] = useState({ ...EMPTY_PERSON, isActive: true });
@@ -518,7 +584,7 @@ function ContactsPanel({ items, onAdd, onUpdate, onDelete }) {
 
   const handleAdd = async () => {
     const person = trimPerson(draft);
-    if (!person.name || busy) return;
+    if (!person.name || busy || !ready) return;
     if (emailTaken(person.email)) {
       setDupeError(`A person with the email "${person.email}" is already on the list.`);
       return;
@@ -574,7 +640,7 @@ function ContactsPanel({ items, onAdd, onUpdate, onDelete }) {
       </Box>
 
       <Box sx={{ px: 3.5, pt: 2.5, pb: 1 }}>
-        {items.length > 0 && (
+        {ready && items.length > 0 && (
           <TextField
             size="small" fullWidth
             value={query}
@@ -587,7 +653,9 @@ function ContactsPanel({ items, onAdd, onUpdate, onDelete }) {
         {dupeError && editingId !== null && (
           <Alert severity="warning" sx={{ mb: 1.5, borderRadius: '12px', py: 0 }}>{dupeError}</Alert>
         )}
-        {items.length === 0 ? (
+        {!ready ? (
+          <ListLoadState status={status} label="Contacts" onRetry={onRetry} />
+        ) : items.length === 0 ? (
           <Typography sx={{ fontSize: '0.85rem', color: '#5A6B82', py: 1.5 }}>No people added yet.</Typography>
         ) : shown.length === 0 ? (
           <Typography sx={{ fontSize: '0.85rem', color: '#5A6B82', py: 1.5 }}>Nothing matches this filter.</Typography>
@@ -690,7 +758,7 @@ function ContactsPanel({ items, onAdd, onUpdate, onDelete }) {
           onEnter={handleAdd}
         />
         <Box sx={{ display: 'flex', justifyContent: 'flex-end', mt: 1.5 }}>
-          <Button variant="contained" onClick={handleAdd} disabled={!draft.name.trim() || busy}
+          <Button variant="contained" onClick={handleAdd} disabled={!draft.name.trim() || busy || !ready}
             startIcon={<AddIcon sx={{ fontSize: '0.95rem' }} />}
             sx={{
               bgcolor: '#6366f1', color: '#fff', borderRadius: '12px',
@@ -746,48 +814,62 @@ function SectionGroup({ icon, label, color, defaultOpen, children }) {
 }
 
 export default function AdminPage() {
-  const [projectNames, setProjectNames] = useState([]);
-  const [seasons, setSeasons] = useState([]);
-  const [vendorTypes, setVendorTypes] = useState([]);
-  const [entityTypes, setEntityTypes] = useState([]);
-  const [vendorNames, setVendorNames] = useState([]);
-  const [bankNames, setBankNames] = useState([]);
-  const [accountTypes, setAccountTypes] = useState([]);
-  const [courierItems, setCourierItems] = useState([]);
-  const [partnerCategories, setPartnerCategories] = useState([]);
-  const [workshopNames, setWorkshopNames] = useState([]);
-  const [trainingProgrammes, setTrainingProgrammes] = useState([]);
-  const [funderOrganisations, setFunderOrganisations] = useState([]);
-  const [activityTypes, setActivityTypes] = useState([]);
-  const [people, setPeople] = useState([]);
+  const [lists, setLists] = useState(initialLists);
   const [saveError, setSaveError] = useState('');
   const [renameInfo, setRenameInfo] = useState('');
+  const [typeToDelete, setTypeToDelete] = useState(null);
+  const [deletingType, setDeletingType] = useState(false);
+  const [typeNotice, setTypeNotice] = useState('');
 
-  // Only the latest action on a category may set its list, so an earlier
-  // action's answer cannot briefly undo a later one still in flight.
+  // Only the latest load or action on a list may set it, so an earlier
+  // answer cannot briefly undo a later one still in flight.
   const actionSeq = useRef({});
+  const claim = (key) => {
+    const seq = (actionSeq.current[key] || 0) + 1;
+    actionSeq.current[key] = seq;
+    return () => actionSeq.current[key] === seq;
+  };
+
+  const showRows = (key, items) => setLists((prev) => ({ ...prev, [key]: { status: 'loaded', items } }));
+
+  // quiet keeps the rows on screen while a reload after a write is in flight;
+  // a first load and a Retry show the loading state instead.
+  const loadList = (key, { quiet = false } = {}) => {
+    const isLatest = claim(key);
+    if (!quiet) setLists((prev) => ({ ...prev, [key]: LIST_LOADING }));
+    return Promise.resolve()
+      .then(LIST_FETCHERS[key])
+      .then(
+        (items) => { if (isLatest()) showRows(key, items); },
+        () => { if (isLatest()) setLists((prev) => ({ ...prev, [key]: LIST_FAILED })); },
+      );
+  };
+
+  const listProps = (key) => ({
+    items: lists[key].items,
+    status: lists[key].status,
+    onRetry: () => { loadList(key); },
+  });
 
   // Sends just the row the admin added, edited or deleted, then shows the
   // server's rows for that category. On failure the page goes back to the
   // server's list and says what happened.
-  const handleSave = (cacheKey, setter, getter) => (action, optimistic) => {
-    setter(optimistic);
+  const handleSave = (cacheKey) => (action, optimistic) => {
+    showRows(cacheKey, optimistic);
     setSaveError('');
-    const seq = (actionSeq.current[cacheKey] || 0) + 1;
-    actionSeq.current[cacheKey] = seq;
-    const isLatest = () => actionSeq.current[cacheKey] === seq;
+    const isLatest = claim(cacheKey);
     const write = {
       add: addConfigOption,
       edit: editConfigOption,
       delete: deleteConfigOption,
     }[action.type];
     write(cacheKey, action.item)
-      .then((serverRows) => { if (isLatest()) setter(serverRows); })
+      .then((serverRows) => { if (isLatest()) showRows(cacheKey, serverRows); })
       .catch((err) => {
         setSaveError(err && err.stage === 'reload'
           ? 'Saved, but the updated list could not be loaded. Reload the page to see it.'
           : 'Failed to save — the change was not saved. Check your connection and try again.');
-        if (isLatest()) setter(getter());
+        if (isLatest()) loadList(cacheKey, { quiet: true });
       });
   };
 
@@ -807,10 +889,10 @@ export default function AdminPage() {
       if (c.workOrders) parts.push(`${c.workOrders} work order(s)`);
       setRenameInfo(`Renamed "${oldName}" to "${newName}". Updated ${parts.join(', ')}.`);
       await refreshAllFromAPI();
-      setProjectNames(getProjectNames());
+      loadList('projectNames', { quiet: true });
     } catch (err) {
       setSaveError(err?.message || `Could not rename "${oldName}". It may already exist.`);
-      setProjectNames(getProjectNames());   // discard the optimistic edit
+      loadList('projectNames', { quiet: true });   // discard the optimistic edit
     }
   };
 
@@ -818,7 +900,7 @@ export default function AdminPage() {
   // that stored the old string follow the rename (fixes 'volunteer -> scout not
   // reflecting in vendors'). category: 'service_type' | 'entity_type'; refresh
   // rebuilds the local caches from the API afterward.
-  const handleVendorTagRename = (category, setState, getState) => async (oldName, newName) => {
+  const handleVendorTagRename = (category, key) => async (oldName, newName) => {
     setSaveError(''); setRenameInfo('');
     try {
       const res = await configAPI.rename(category, oldName, newName);
@@ -832,10 +914,10 @@ export default function AdminPage() {
       if (c.workOrders) parts.push(`${c.workOrders} work order(s)`);
       setRenameInfo(`Renamed ${noun} "${oldName}" to "${newName}". Updated ${parts.join(', ')}.`);
       await refreshAllFromAPI();
-      setState(getState());
+      loadList(key, { quiet: true });
     } catch (err) {
       setSaveError(err?.message || `Could not rename "${oldName}". It may already exist.`);
-      setState(getState());   // discard the optimistic edit
+      loadList(key, { quiet: true });   // discard the optimistic edit
     }
   };
 
@@ -845,17 +927,17 @@ export default function AdminPage() {
   // the old row and add a new one and leave every CSRActivity pointing at the
   // row it just replaced.
   const handleCatalogRename = (
-    category, noun, setState, getState, holder = 'CSR activity',
+    category, noun, key, holder = 'CSR activity',
   ) => async (oldName, newName) => {
     setSaveError(''); setRenameInfo('');
     try {
       await configAPI.rename(category, oldName, newName);
       setRenameInfo(`Renamed ${noun} "${oldName}" to "${newName}". Every ${holder} using it follows automatically.`);
       await refreshAllFromAPI();
-      setState(getState());
+      loadList(key, { quiet: true });
     } catch (err) {
       setSaveError(err?.message || `Could not rename "${oldName}". It may already exist.`);
-      setState(getState());   // discard the optimistic edit
+      loadList(key, { quiet: true });   // discard the optimistic edit
     }
   };
 
@@ -868,48 +950,52 @@ export default function AdminPage() {
         category: 'vendor_name', value: name, isActive: true,
       });
       await refreshAllFromAPI();
-      setVendorNames(getVendorNames());
+      loadList('vendorNames', { quiet: true });
     } catch (err) {
       setSaveError(err?.message || `Could not save "${name}".`);
-      setVendorNames([...getVendorNames()]);
+      loadList('vendorNames', { quiet: true });
     }
   };
 
   // Activity types are a CSR table, not a config category, so they load and save
-  // through the CSR API. D-037: they are added and edited here only.
-  const loadActivityTypes = () => Promise.resolve()
-    .then(() => csrAPI.activityTypes.getAll())
-    .then((data) => {
-      const rows = Array.isArray(data) ? data : (data?.results || []);
-      setActivityTypes(rows.map((t) => ({ id: t.id, name: t.name })));
-    });
-
+  // through the CSR API. D-037: they are added, edited and deleted here only.
   const handleActivityTypeSave = (action, optimistic) => {
-    setActivityTypes(optimistic);
+    showRows('activityTypes', optimistic);
     setSaveError('');
     const { item } = action;
     const write = {
       add: () => csrAPI.activityTypes.create({ name: item.name }),
       edit: () => csrAPI.activityTypes.update(item.id, { name: item.name }),
-      delete: () => csrAPI.activityTypes.delete(item.id),
     }[action.type];
     write()
       .catch((err) => {
         const detail = err?.response?.data?.detail || err?.message;
         setSaveError(detail || 'Failed to save the activity type. Try again.');
       })
-      .finally(() => { loadActivityTypes().catch(() => {}); });
+      .finally(() => { loadList('activityTypes', { quiet: true }); });
+  };
+
+  // Deleting is never optimistic: the row stays until the server has removed
+  // it, and a type activities still use is refused by the server with a count.
+  const handleActivityTypeDelete = async () => {
+    const target = typeToDelete;
+    setDeletingType(true);
+    setTypeNotice('');
+    try {
+      await csrAPI.activityTypes.delete(target.id);
+    } catch (err) {
+      setTypeNotice(err?.response?.data?.detail || err?.message
+        || `Could not delete "${target.name}". Try again.`);
+    } finally {
+      setDeletingType(false);
+      setTypeToDelete(null);
+      loadList('activityTypes', { quiet: true });
+    }
   };
 
   // D-037: CSR contact people, stored once and picked on each grant. A CSR
   // table, written through the CSR people API. Every write reloads the list
   // from the server, and a refusal (a person still named on a grant) is shown.
-  const loadPeople = () => Promise.resolve()
-    .then(() => csrAPI.people.getAll({ limit: 1000 }))
-    .then((data) => {
-      setPeople(Array.isArray(data) ? data : (data?.results || []));
-    });
-
   const writePerson = (write, fallback) => {
     setSaveError('');
     return Promise.resolve()
@@ -918,7 +1004,7 @@ export default function AdminPage() {
         setSaveError(err?.response?.data?.detail || err?.message || fallback);
         throw err;
       })
-      .finally(() => { loadPeople().catch(() => {}); });
+      .finally(() => { loadList('people', { quiet: true }); });
   };
 
   const handlePersonAdd = (person) => writePerson(
@@ -932,37 +1018,8 @@ export default function AdminPage() {
   ).catch(() => {});
 
   useEffect(() => {
-    loadActivityTypes().catch(() => {});
-    loadPeople().catch(() => {});
-    // Load defaults immediately, then fetch from API
-    setProjectNames(getProjectNames());
-    setSeasons(getSeasons());
-    setVendorTypes(getVendorTypes());
-    setEntityTypes(getEntityTypes());
-    setVendorNames(getVendorNames());
-    setBankNames(getBankNames());
-    setAccountTypes(getAccountTypes());
-    setCourierItems(getCourierItems());
-    setPartnerCategories(getPartnerCategories());
-    setWorkshopNames(getWorkshopNames());
-    setTrainingProgrammes(getTrainingProgrammes());
-    setFunderOrganisations(getFunderOrganisations());
-
-    // Fetch latest from API and refresh state
-    refreshAllFromAPI().then(() => {
-      setProjectNames(getProjectNames());
-      setSeasons(getSeasons());
-      setVendorTypes(getVendorTypes());
-      setEntityTypes(getEntityTypes());
-      setVendorNames(getVendorNames());
-      setBankNames(getBankNames());
-      setAccountTypes(getAccountTypes());
-      setCourierItems(getCourierItems());
-      setPartnerCategories(getPartnerCategories());
-      setWorkshopNames(getWorkshopNames());
-      setTrainingProgrammes(getTrainingProgrammes());
-      setFunderOrganisations(getFunderOrganisations());
-    }).catch(() => {});
+    Object.keys(LIST_FETCHERS).forEach((key) => { loadList(key); });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   return (
@@ -1001,16 +1058,16 @@ export default function AdminPage() {
             <OptionPanel
               title="Project Names"
               subtitle="These appear in the Project Name dropdown. Renaming a project updates it everywhere it's used — trials, trial cities and work orders."
-              items={projectNames}
-              onSave={handleSave('projectNames', setProjectNames, getProjectNames)}
+              {...listProps('projectNames')}
+              onSave={handleSave('projectNames')}
               onRename={handleProjectRename}
               autoCode
             />
             <OptionPanel
               title="Seasons"
               subtitle="These appear in the Season dropdown when creating a new project."
-              items={seasons}
-              onSave={handleSave('seasons', setSeasons, getSeasons)}
+              {...listProps('seasons')}
+              onSave={handleSave('seasons')}
             />
           </SectionGroup>
 
@@ -1024,20 +1081,20 @@ export default function AdminPage() {
             <OptionPanel
               title="Service Types"
               subtitle="What TTA pays a vendor for (e.g. Photography, Videography, Printing), offered when adding a vendor. Not used by CSR: a CSR partner's type is under CSR > CSR Partner Types. Renaming one updates every vendor already using it."
-              items={vendorTypes}
-              onSave={handleSave('vendorTypes', setVendorTypes, getVendorTypes)}
-              onRename={handleVendorTagRename('service_type', setVendorTypes, getVendorTypes)}
+              {...listProps('vendorTypes')}
+              onSave={handleSave('vendorTypes')}
+              onRename={handleVendorTagRename('service_type', 'vendorTypes')}
             />
             <OptionPanel
               title="Entity Types"
               subtitle="Company/entity types available when adding a vendor (e.g. Individual, Private Limited, LLP). Renaming one updates every vendor already using it."
-              items={entityTypes}
-              onSave={handleSave('entityTypes', setEntityTypes, getEntityTypes)}
-              onRename={handleVendorTagRename('entity_type', setEntityTypes, getEntityTypes)}
+              {...listProps('entityTypes')}
+              onSave={handleSave('entityTypes')}
+              onRename={handleVendorTagRename('entity_type', 'entityTypes')}
             />
             <VendorNamePanel
-              items={vendorNames}
-              onSave={handleSave('vendorNames', setVendorNames, getVendorNames)}
+              {...listProps('vendorNames')}
+              onSave={handleSave('vendorNames')}
               onUpdate={handleVendorNameUpdate}
             />
           </SectionGroup>
@@ -1052,14 +1109,14 @@ export default function AdminPage() {
             <OptionPanel
               title="Bank Names"
               subtitle="Banks available in the Bank Name dropdown when adding vendor bank details."
-              items={bankNames}
-              onSave={handleSave('bankNames', setBankNames, getBankNames)}
+              {...listProps('bankNames')}
+              onSave={handleSave('bankNames')}
             />
             <OptionPanel
               title="Account Types"
               subtitle="Account types available in the Account Type dropdown (e.g. Savings, Current, Overdraft)."
-              items={accountTypes}
-              onSave={handleSave('accountTypes', setAccountTypes, getAccountTypes)}
+              {...listProps('accountTypes')}
+              onSave={handleSave('accountTypes')}
             />
           </SectionGroup>
 
@@ -1073,8 +1130,8 @@ export default function AdminPage() {
             <OptionPanel
               title="Courier Items"
               subtitle='Items selectable in the "+ Add Item" dropdown when creating a courier shipment. Only items added here can be picked.'
-              items={courierItems}
-              onSave={handleSave('courierItems', setCourierItems, getCourierItems)}
+              {...listProps('courierItems')}
+              onSave={handleSave('courierItems')}
             />
           </SectionGroup>
 
@@ -1088,45 +1145,59 @@ export default function AdminPage() {
             <OptionPanel
               title="Funder Organisations"
               subtitle="The organisations that fund CSR grants. Picked on each grant; the funder portal shows this name. Renaming one updates every grant and the funder's portal."
-              items={funderOrganisations}
-              onSave={handleSave('funderOrganisations', setFunderOrganisations, getFunderOrganisations)}
-              onRename={handleCatalogRename('csr_funder', 'funder', setFunderOrganisations, getFunderOrganisations, 'CSR grant')}
+              {...listProps('funderOrganisations')}
+              onSave={handleSave('funderOrganisations')}
+              onRename={handleCatalogRename('csr_funder', 'funder', 'funderOrganisations', 'CSR grant')}
             />
             <OptionPanel
               title="CSR Partner Types"
               subtitle="The kinds of CSR partner (e.g. Education, Life skills). Picked on CSR > Partners for each partner. Used by CSR only; a vendor's Service Type is a separate TTA list. Renaming one updates every partner already using it."
-              items={partnerCategories}
-              onSave={handleSave('partnerCategories', setPartnerCategories, getPartnerCategories)}
-              onRename={handleVendorTagRename('partner_category', setPartnerCategories, getPartnerCategories)}
+              {...listProps('partnerCategories')}
+              onSave={handleSave('partnerCategories')}
+              onRename={handleVendorTagRename('partner_category', 'partnerCategories')}
             />
             <OptionPanel
               title="Workshop Names"
               subtitle="The workshops CSR staff can pick from when logging a workshop activity. CSR reads this list and cannot edit it, so a workshop only exists once it is added here. Renaming one updates every activity that references it."
-              items={workshopNames}
-              onSave={handleSave('workshopNames', setWorkshopNames, getWorkshopNames)}
-              onRename={handleCatalogRename('workshop_name', 'workshop', setWorkshopNames, getWorkshopNames)}
+              {...listProps('workshopNames')}
+              onSave={handleSave('workshopNames')}
+              onRename={handleCatalogRename('workshop_name', 'workshop', 'workshopNames')}
             />
             <OptionPanel
               title="Training Programmes"
               subtitle="The training programmes CSR staff can pick from when logging a training activity. Same rule: CSR reads this list and cannot edit it. Renaming one updates every activity that references it."
-              items={trainingProgrammes}
-              onSave={handleSave('trainingProgrammes', setTrainingProgrammes, getTrainingProgrammes)}
-              onRename={handleCatalogRename('training_programme', 'training programme', setTrainingProgrammes, getTrainingProgrammes)}
+              {...listProps('trainingProgrammes')}
+              onSave={handleSave('trainingProgrammes')}
+              onRename={handleCatalogRename('training_programme', 'training programme', 'trainingProgrammes')}
             />
             <OptionPanel
               title="Activity Types"
               subtitle="The kinds of CSR activity (e.g. Trial, Workshop, Training Programme). Picked when adding an activity inside a CSR project. A name containing trial, workshop or training shows that kind's fields on the activity form. Added and edited only here; an activity type in use cannot be deleted."
-              items={activityTypes}
+              {...listProps('activityTypes')}
               onSave={handleActivityTypeSave}
+              onDeleteRequest={(item) => { setTypeNotice(''); setTypeToDelete(item); }}
+              notice={typeNotice}
+              onNoticeClose={() => setTypeNotice('')}
             />
             <ContactsPanel
-              items={people}
+              {...listProps('people')}
               onAdd={handlePersonAdd}
               onUpdate={handlePersonUpdate}
               onDelete={handlePersonDelete}
             />
           </SectionGroup>
         </Stack>
+
+        <ConfirmDialog
+          open={Boolean(typeToDelete)}
+          title="Delete activity type?"
+          message={typeToDelete
+            ? `Delete the activity type "${typeToDelete.name}"? This cannot be undone.`
+            : ''}
+          busy={deletingType}
+          onConfirm={handleActivityTypeDelete}
+          onClose={() => setTypeToDelete(null)}
+        />
 
       </Container>
     </Box>

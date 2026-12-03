@@ -12,11 +12,13 @@ import CSRProjectFormPage from './CSRProjectFormPage';
 
 const mockNavigate = jest.fn();
 let mockParams = {};
+let mockLocation = { state: null };
 
 jest.mock('react-router-dom', () => ({
   __esModule: true,
   useNavigate: () => mockNavigate,
   useParams: () => mockParams,
+  useLocation: () => mockLocation,
 }), { virtual: true });
 
 jest.mock('../../services/api', () => ({
@@ -28,20 +30,37 @@ jest.mock('../../services/api', () => ({
     },
     grantCityOptions: jest.fn(),
   },
+  configAPI: { getByCategory: jest.fn() },
 }));
 
+// The shared cache as it stood at login: stale on purpose. Each list still
+// holds an entry Admin has retired and lacks one added since, so a form that
+// read it instead of the server would show the wrong choices.
 jest.mock('../../utils/adminStorage', () => ({
-  getProjectNames: () => [{ id: 7, name: 'Khelo Girls — Chhattisgarh' }],
-  getSeasons: () => [{ id: 10, name: 'Season 1' }, { id: 11, name: 'Season 5' }],
-  getFunderOrganisations: () => [{ id: 21, name: 'Tata Trusts' }, { id: 22, name: 'Vardhman' }],
+  getProjectNames: () => [{ id: 7, name: 'Khelo Girls — Chhattisgarh' }, { id: 8, name: 'Retired Project' }],
+  getSeasons: () => [{ id: 10, name: 'Season 1' }, { id: 11, name: 'Season 5' }, { id: 12, name: 'Retired Season' }],
+  getFunderOrganisations: () => [
+    { id: 21, name: 'Tata Trusts' }, { id: 22, name: 'Vardhman' }, { id: 23, name: 'Retired Funder' },
+  ],
 }));
 
 jest.mock('../../hooks/useConfigVersion', () => ({ __esModule: true, default: () => 0 }));
 
-const { csrAPI } = require('../../services/api');
+const { csrAPI, configAPI } = require('../../services/api');
+
+const SERVER_LISTS = {
+  project_name: [{ id: 7, value: 'Khelo Girls — Chhattisgarh' }],
+  season: [{ id: 10, value: 'Season 1' }, { id: 11, value: 'Season 5' }],
+  csr_funder: [{ id: 21, value: 'Tata Trusts' }, { id: 22, value: 'Vardhman' }],
+};
+const serverLists = (category) => Promise.resolve(SERVER_LISTS[category] || []);
+
+// Save opens only once every Admin list on the form has arrived.
+const listsLoaded = () => waitFor(() => expect(screen.getByRole('button', { name: /^save$/i })).toBeEnabled());
 
 // The funder is picked from Admin's list (D-037), never typed.
 const pickFunder = async (name) => {
+  await waitFor(() => expect(screen.getByLabelText(/client \/ funder/i)).toBeEnabled());
   await userEvent.click(screen.getByLabelText(/client \/ funder/i));
   await userEvent.click(screen.getByRole('option', { name }));
 };
@@ -63,12 +82,15 @@ const GRANT = {
 beforeEach(() => {
   jest.clearAllMocks();
   mockParams = {};
+  mockLocation = { state: null };
   csrAPI.grantCityOptions.mockResolvedValue([]);
+  configAPI.getByCategory.mockImplementation(serverLists);
 });
 
 describe('creating a grant', () => {
   test('will not save without the three fields the record cannot exist without', async () => {
     render(<CSRProjectFormPage />);
+    await listsLoaded();
 
     await userEvent.click(screen.getByRole('button', { name: /save/i }));
 
@@ -78,6 +100,7 @@ describe('creating a grant', () => {
 
 test('the season is asked beside the project, because together they are one identity', async () => {
     render(<CSRProjectFormPage />);
+    await listsLoaded();
 
     // In TTA a project IS the pair (name, season) — TrialWizard refuses to
     // submit without both, and rejects a duplicate on the pair. A CSR grant
@@ -115,6 +138,7 @@ test('the season is asked beside the project, because together they are one iden
 
   test('will not save without a funder, and says where funders come from', async () => {
     render(<CSRProjectFormPage />);
+    await listsLoaded();
     expect(screen.getByText('Added in Admin > CSR > Funder Organisations, by an admin.')).toBeInTheDocument();
 
     await userEvent.type(screen.getByLabelText(/project name/i), 'Khelo Girls');
@@ -134,6 +158,7 @@ test('the season is asked beside the project, because together they are one iden
 
   test('a funder cannot be typed in as a new one', async () => {
     render(<CSRProjectFormPage />);
+    await listsLoaded();
     await userEvent.type(screen.getByLabelText(/client \/ funder/i), 'Brand New Corp');
     expect(screen.getByText('No funder matches.')).toBeInTheDocument();
     expect(screen.queryByRole('option', { name: /add/i })).toBeNull();
@@ -408,6 +433,7 @@ describe('D-019: the grant picks the cities it funds', () => {
   test('changing the season clears the cities picked', async () => {
     csrAPI.grantCityOptions.mockResolvedValue(CITIES);
     render(<CSRProjectFormPage />);
+    await listsLoaded();
     await userEvent.selectOptions(screen.getByLabelText(/tta project/i), '7');
     await userEvent.click(await screen.findByRole('checkbox', { name: 'Pune, MH' }));
     expect(screen.getByText('1 of 2 selected')).toBeInTheDocument();
@@ -438,6 +464,7 @@ describe('D-019: the grant picks the cities it funds', () => {
 test('D-019: the city error clears once a city is ticked', async () => {
   csrAPI.grantCityOptions.mockResolvedValue([{ id: 1, cityName: 'Pune', state: 'MH', trialId: 3, trialCode: 'S6' }]);
   render(<CSRProjectFormPage />);
+  await listsLoaded();
   await userEvent.selectOptions(screen.getByLabelText(/tta project/i), '7');
   const pune = await screen.findByRole('checkbox', { name: 'Pune, MH' });
   await userEvent.click(screen.getByRole('button', { name: /save/i }));
@@ -553,5 +580,159 @@ describe('a new grant cannot start Closed', () => {
     expect(await screen.findByText(msg)).toHaveAttribute('id', 'csr-status-help');
     expect(screen.getByLabelText(/^status$/i)).toHaveAttribute('aria-invalid', 'true');
     expect(mockNavigate).not.toHaveBeenCalled();
+  });
+});
+
+describe('Edit grant from the grant page', () => {
+  beforeEach(() => {
+    mockParams = { id: '11' };
+    mockLocation = { state: { returnTo: '/csr/11' } };
+    csrAPI.projects.getById.mockResolvedValue(GRANT);
+  });
+
+  test('cancel goes back to the grant page', async () => {
+    render(<CSRProjectFormPage />);
+    await screen.findByDisplayValue('Tata Trusts');
+    await userEvent.click(screen.getByRole('button', { name: /cancel/i }));
+    expect(mockNavigate).toHaveBeenCalledWith('/csr/11', undefined);
+  });
+
+  test('save goes back to the grant page with the confirmation', async () => {
+    csrAPI.projects.update.mockResolvedValue({});
+    render(<CSRProjectFormPage />);
+    await screen.findByDisplayValue('Tata Trusts');
+    await userEvent.click(screen.getByRole('button', { name: /^save$/i }));
+    await waitFor(() => expect(csrAPI.projects.update).toHaveBeenCalled());
+    expect(mockNavigate).toHaveBeenCalledWith('/csr/11', { state: { saved: 'Project updated.' } });
+  });
+
+  test('a return target outside CSR is ignored', async () => {
+    mockLocation = { state: { returnTo: '/payments' } };
+    render(<CSRProjectFormPage />);
+    await screen.findByDisplayValue('Tata Trusts');
+    await userEvent.click(screen.getByRole('button', { name: /cancel/i }));
+    expect(mockNavigate).toHaveBeenCalledWith('/csr/projects', undefined);
+  });
+});
+
+// Owner rule (7 Sep): the funder, TTA project and season lists are fetched when
+// the form opens, never read from the login-time cache.
+describe('Admin lists are fetched when the form opens', () => {
+  const deferred = () => {
+    let resolve;
+    const promise = new Promise((res) => { resolve = res; });
+    return { promise, resolve };
+  };
+  const funderNames = async () => {
+    await userEvent.click(screen.getByLabelText(/client \/ funder/i));
+    const names = within(screen.getByRole('listbox')).getAllByRole('option').map((o) => o.textContent);
+    await userEvent.keyboard('{Escape}');
+    return names;
+  };
+  const selectNames = (label) => within(screen.getByLabelText(label)).getAllByRole('option').map((o) => o.textContent);
+
+  test('the funder picker says it is loading and holds Save, then offers what the server sent', async () => {
+    const funders = deferred();
+    configAPI.getByCategory.mockImplementation((category) => (
+      category === 'csr_funder' ? funders.promise : serverLists(category)
+    ));
+    render(<CSRProjectFormPage />);
+
+    const picker = screen.getByLabelText(/client \/ funder/i);
+    expect(picker).toBeDisabled();
+    expect(picker).toHaveAccessibleDescription('Loading funders…');
+    expect(screen.getByRole('button', { name: /^save$/i })).toBeDisabled();
+
+    funders.resolve([{ id: 21, value: 'Tata Trusts' }, { id: 24, value: 'Mahindra Foundation' }]);
+    await waitFor(() => expect(picker).toBeEnabled());
+    expect(picker).toHaveAccessibleDescription('Added in Admin > CSR > Funder Organisations, by an admin.');
+    await listsLoaded();
+    expect(await funderNames()).toEqual(['Tata Trusts', 'Mahindra Foundation']);
+    expect(configAPI.getByCategory).toHaveBeenCalledWith('csr_funder');
+  });
+
+  test('entries added in Admin after login are offered, and ones retired since are not', async () => {
+    configAPI.getByCategory.mockImplementation((category) => Promise.resolve({
+      project_name: [{ id: 7, value: 'Khelo Girls — Chhattisgarh' }, { id: 9, value: 'New Project' }],
+      season: [{ id: 10, value: 'Season 1' }, { id: 13, value: 'Season 7' }],
+      csr_funder: [{ id: 21, value: 'Tata Trusts' }, { id: 24, value: 'Mahindra Foundation' }],
+    }[category] || []));
+    render(<CSRProjectFormPage />);
+    await listsLoaded();
+
+    expect(await funderNames()).toEqual(['Tata Trusts', 'Mahindra Foundation']);
+    expect(selectNames(/tta project/i)).toEqual(['None', 'Khelo Girls — Chhattisgarh', 'New Project']);
+    expect(selectNames(/season/i)).toEqual(['None', 'Season 1', 'Season 7']);
+  });
+
+  test('a failed season list says so and does not hold up a grant with no TTA link', async () => {
+    configAPI.getByCategory.mockImplementation((category) => (
+      category === 'season' ? Promise.reject(new Error('Network error')) : serverLists(category)
+    ));
+    render(<CSRProjectFormPage />);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not load the seasons.');
+    expect(screen.getByLabelText(/season/i)).toBeDisabled();
+    await userEvent.type(screen.getByLabelText(/project name/i), 'Khelo Girls');
+    await pickFunder('Tata Trusts');
+    await userEvent.type(screen.getByLabelText(/sanctioned amount/i), '1200000');
+    const save = screen.getByRole('button', { name: /^save$/i });
+    expect(save).toBeEnabled();
+    await userEvent.click(save);
+    await waitFor(() => expect(csrAPI.projects.create).toHaveBeenCalled());
+  });
+
+  test('Retry on a failed season list loads it', async () => {
+    configAPI.getByCategory.mockImplementation((category) => (
+      category === 'season' ? Promise.reject(new Error('Network error')) : serverLists(category)
+    ));
+    render(<CSRProjectFormPage />);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not load the seasons.');
+
+    configAPI.getByCategory.mockImplementation(serverLists);
+    await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    await listsLoaded();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByLabelText(/season/i)).toBeEnabled();
+    expect(selectNames(/season/i)).toEqual(['None', 'Season 1', 'Season 5']);
+  });
+
+  test('a failed TTA project list does not hold up Save; a failed funder list does', async () => {
+    configAPI.getByCategory.mockImplementation((category) => (
+      category === 'project_name' ? Promise.reject(new Error('Network error')) : serverLists(category)
+    ));
+    const { unmount } = render(<CSRProjectFormPage />);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not load the TTA projects.');
+    await waitFor(() => expect(screen.getByLabelText(/client \/ funder/i)).toBeEnabled());
+    expect(screen.getByRole('button', { name: /^save$/i })).toBeEnabled();
+    unmount();
+
+    configAPI.getByCategory.mockImplementation((category) => (
+      category === 'csr_funder' ? Promise.reject(new Error('Network error')) : serverLists(category)
+    ));
+    render(<CSRProjectFormPage />);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not load the funders.');
+    expect(screen.getByRole('button', { name: /^save$/i })).toBeDisabled();
+  });
+
+  test('an edit shows its retired funder, project and season while the lists load, and after', async () => {
+    mockParams = { id: '11' };
+    const lists = deferred();
+    configAPI.getByCategory.mockImplementation(() => lists.promise);
+    csrAPI.projects.getById.mockResolvedValue({
+      ...GRANT, funderId: 99, clientName: 'Old Funder Ltd', projectRefId: 40, ttaProjectName: 'Old TTA Project',
+    });
+    render(<CSRProjectFormPage />);
+
+    expect(await screen.findByDisplayValue('Old Funder Ltd')).toBeDisabled();
+    expect(screen.getByLabelText(/tta project/i)).toHaveDisplayValue('Old TTA Project');
+    expect(screen.getByLabelText(/season/i)).toHaveValue('Season 6');
+    expect(screen.getByRole('button', { name: /^save$/i })).toBeDisabled();
+
+    lists.resolve([]);
+    await listsLoaded();
+    expect(screen.getByDisplayValue('Old Funder Ltd')).toBeEnabled();
+    expect(screen.getByLabelText(/tta project/i)).toHaveDisplayValue('Old TTA Project');
+    expect(screen.getByLabelText(/season/i)).toHaveValue('Season 6');
   });
 });

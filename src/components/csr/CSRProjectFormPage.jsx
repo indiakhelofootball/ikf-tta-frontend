@@ -8,11 +8,11 @@
 // CSRProjectModal; the comments that explain WHY a field behaves as it does
 // come with them.
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useLocation } from 'react-router-dom';
 
 import { csrAPI } from '../../services/api';
-import { getFunderOrganisations, getProjectNames, getSeasons } from '../../utils/adminStorage';
-import useConfigVersion from '../../hooks/useConfigVersion';
+import useFreshConfigList from './useFreshConfigList';
+import ConfigListHelp from './ConfigListHelp';
 import ConfirmDialog from '../common/ConfirmDialog';
 import CSRCombobox from './CSRCombobox';
 import GrantCityPicker from './GrantCityPicker';
@@ -58,6 +58,7 @@ const needsZeroConfirm = (amount, saved) => Number(amount) === 0 && Number(saved
 export default function CSRProjectFormPage() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
   const isEdit = Boolean(id);
 
   const [form, setForm] = useState(EMPTY);
@@ -120,22 +121,25 @@ export default function CSRProjectFormPage() {
     return () => { cancelled = true; };
   }, [id, isEdit]);
 
-  // Sync getter + version subscription, the documented way admin-managed
-  // dropdowns are consumed. Seeded rows carry synthetic string ids that are not
-  // ConfigOption primary keys, so they are filtered out — offering one would
-  // post a value the backend must reject.
-  const cfgVersion = useConfigVersion();
+  // Read from the server when the form opens. Only ConfigOption rows with a
+  // numeric primary key are offered — anything else would post a value the
+  // backend must reject.
+  const projectList = useFreshConfigList('project_name');
+  const seasonList = useFreshConfigList('season');
+  const funderList = useFreshConfigList('csr_funder');
   const ttaProjects = useMemo(
-    () => getProjectNames().filter((p) => typeof p.id === 'number'),
-    [cfgVersion],
+    () => projectList.items.filter((p) => typeof p.id === 'number'),
+    [projectList.items],
   );
   // The same catalogue TrialWizard reads (TrialWizard.jsx:74). Both halves of a
   // TTA project's identity come from config, so no `trials` grant is needed and
   // the 403 on /api/trials/ is not in the way.
-  const ttaSeasons = useMemo(() => getSeasons().map((x) => x.name).filter(Boolean), [cfgVersion]);
+  const ttaSeasons = useMemo(() => seasonList.items.map((x) => x.name).filter(Boolean), [seasonList.items]);
   // D-037: the funder is one Admin record, picked here and never typed.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const funders = useMemo(() => getFunderOrganisations().filter((f) => typeof f.id === 'number'), [cfgVersion]);
+  const funders = useMemo(() => funderList.items.filter((f) => typeof f.id === 'number'), [funderList.items]);
+  // Only the funder is required. A grant with no TTA link must save even when the
+  // TTA project or season list failed to load (owner, 2 Dec 2026).
+  const listPending = funderList.status !== 'ready';
 
   const setBudget = (i, key, value) => setForm((f) => ({
     ...f,
@@ -203,9 +207,13 @@ export default function CSRProjectFormPage() {
   // one that reports it. Handing the message through navigation state keeps the
   // old behaviour: before this, a silent redirect was the only signal a save
   // had worked at all.
+  // Edit grant on the grant's own page sends its path as returnTo, so Save and
+  // Cancel go back there. Only a CSR path is honoured.
+  const requested = location?.state?.returnTo;
+  const returnTo = typeof requested === 'string' && requested.startsWith('/csr/') ? requested : '/csr/projects';
   const leave = useCallback(
-    (saved) => navigate('/csr/projects', saved ? { state: { saved } } : undefined),
-    [navigate],
+    (saved) => navigate(returnTo, saved ? { state: { saved } } : undefined),
+    [navigate, returnTo],
   );
 
   const handleSubmit = (e) => {
@@ -316,7 +324,7 @@ export default function CSRProjectFormPage() {
             No CSR project could be loaded for reference {id}. It may have been
             deleted, or you may not have access to it.
           </p>
-          <button type="button" className="ghostbtn" onClick={() => leave()}>
+          <button type="button" className="ghostbtn" onClick={() => navigate('/csr/projects')}>
             Back to projects
           </button>
         </div>
@@ -409,12 +417,13 @@ export default function CSRProjectFormPage() {
                   onChange={setFunder}
                   placeholder="Search funders"
                   emptyText="No funder matches."
+                  disabled={funderList.status !== 'ready'}
                   aria-invalid={Boolean(errors.funderId)}
                   aria-describedby="csr-client-help"
                 />
-                <p id="csr-client-help" className={`pform-help${errors.funderId ? ' bad' : ''}`}>
+                <ConfigListHelp id="csr-client-help" list={funderList} noun="funders" bad={Boolean(errors.funderId)}>
                   {errors.funderId || 'Added in Admin > CSR > Funder Organisations, by an admin.'}
-                </p>
+                </ConfigListHelp>
               </div>
 
               <div className="pform-field">
@@ -583,6 +592,7 @@ export default function CSRProjectFormPage() {
                   id="csr-tta" className="sel"
                   value={form.projectRefId === '' ? '' : String(form.projectRefId)}
                   onChange={setIdentity('projectRefId')}
+                  disabled={projectList.status !== 'ready'}
                   aria-describedby="csr-tta-help"
                 >
                   <option value="">None</option>
@@ -594,7 +604,9 @@ export default function CSRProjectFormPage() {
                     exactly this phrasing on the CSR project screen: a grant does
                     not run under a trial catalogue entry, the relationship reads
                     backwards. This is a link to the catalogue row, not a container. */}
-                <p id="csr-tta-help" className="pform-help">Which existing TTA project this grant funds.</p>
+                <ConfigListHelp id="csr-tta-help" list={projectList} noun="TTA projects">
+                  Which existing TTA project this grant funds.
+                </ConfigListHelp>
               </div>
 
               <div className="pform-field">
@@ -603,6 +615,7 @@ export default function CSRProjectFormPage() {
                   id="csr-season" className="sel"
                   value={form.season}
                   onChange={setIdentity('season')}
+                  disabled={seasonList.status !== 'ready'}
                   aria-describedby="csr-season-help"
                 >
                   <option value="">None</option>
@@ -617,9 +630,9 @@ export default function CSRProjectFormPage() {
                     <option key={x} value={x}>{x}</option>
                   ))}
                 </select>
-                <p id="csr-season-help" className="pform-help">
+                <ConfigListHelp id="csr-season-help" list={seasonList} noun="seasons">
                   Which season of that project. A project name without a season names two.
-                </p>
+                </ConfigListHelp>
               </div>
             </div>
 
@@ -644,7 +657,7 @@ export default function CSRProjectFormPage() {
             <button type="button" className="ghostbtn" onClick={() => leave()} disabled={saving}>
               Cancel
             </button>
-            <button type="submit" className="newbtn" disabled={saving}>
+            <button type="submit" className="newbtn" disabled={saving || listPending}>
               {saving ? 'Saving\u2026' : 'Save'}
             </button>
           </div>

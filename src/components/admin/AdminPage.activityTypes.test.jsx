@@ -1,8 +1,10 @@
 // D-037 (16 Nov 2026): CSR activity types are added, renamed and deleted only
 // in TTA Admin > CSR. They live in a CSR table, so the panel saves through the
 // CSR activity-type API, not the config bulk endpoint.
+// 2 Dec 2026, owner: "dont add retire but do add delete button". Delete asks
+// first, waits for the server, and a type activities use is refused by it.
 import React from 'react';
-import { render, screen, waitFor, fireEvent } from '@testing-library/react';
+import { render, screen, waitFor, fireEvent, within } from '@testing-library/react';
 
 jest.mock('react-router-dom', () => ({ __esModule: true, useNavigate: () => jest.fn() }), {
   virtual: true,
@@ -22,19 +24,27 @@ jest.mock('../../services/api', () => ({
       update: jest.fn(),
       delete: jest.fn(),
     },
+    people: { getAll: jest.fn() },
   },
 }));
 
 const { configAPI, csrAPI } = require('../../services/api');
 const AdminPage = require('./AdminPage').default;
 
+let types;
+
 beforeEach(() => {
+  types = [{ id: 3, name: 'Trial', isMaster: false }, { id: 5, name: 'Camp', isMaster: false }];
   configAPI.getByCategory.mockResolvedValue([]);
   configAPI.bulk.mockResolvedValue(undefined);
-  csrAPI.activityTypes.getAll.mockResolvedValue([{ id: 3, name: 'Trial', isMaster: false }]);
+  csrAPI.activityTypes.getAll.mockImplementation(() => Promise.resolve(types));
   csrAPI.activityTypes.create.mockResolvedValue({ id: 4, name: 'Workshop' });
   csrAPI.activityTypes.update.mockResolvedValue({ id: 3, name: 'Girls Trial' });
-  csrAPI.activityTypes.delete.mockResolvedValue(undefined);
+  csrAPI.activityTypes.delete.mockImplementation((id) => {
+    types = types.filter((t) => t.id !== id);
+    return Promise.resolve(null);
+  });
+  csrAPI.people.getAll.mockResolvedValue([]);
   localStorage.clear();
   jest.spyOn(console, 'error').mockImplementation(() => {});
 });
@@ -43,13 +53,23 @@ afterEach(() => {
   console.error.mockRestore();
 });
 
+// MUI renders the panel and its rows without roles, so they are found by class.
+// eslint-disable-next-line testing-library/no-node-access
+const typesPanel = () => screen.getByText('Activity Types').closest('.MuiPaper-root');
+// eslint-disable-next-line testing-library/no-node-access
+const rowOf = (text) => within(typesPanel()).getByText(text).closest('.MuiStack-root');
+
 async function openCsrSection() {
   render(<AdminPage />);
   fireEvent.click(screen.getByText('CSR'));
-  await screen.findByText('Trial');
+  await within(typesPanel()).findByText('Trial');
 }
 
-const activityTypeField = () => screen.getAllByPlaceholderText('Option name').at(-1);
+const activityTypeField = () => within(typesPanel()).getByPlaceholderText('Option name');
+const clickDelete = (name) => fireEvent.click(within(rowOf(name)).getByLabelText('Delete'));
+const confirmDelete = async () => fireEvent.click(
+  within(await screen.findByRole('dialog')).getByRole('button', { name: 'Delete' }),
+);
 
 test('the CSR section lists the activity types from the CSR API', async () => {
   await openCsrSection();
@@ -67,13 +87,65 @@ test('adding a type creates it through the CSR API, never the config list', asyn
   expect(configAPI.bulk).not.toHaveBeenCalled();
 });
 
-test('a type in use that cannot be deleted shows the server reason', async () => {
-  csrAPI.activityTypes.delete.mockRejectedValue({
-    response: { data: { detail: "This activity type is used by 2 activities, so it can't be deleted." } },
-  });
+test('Delete asks first, naming the type and saying it cannot be undone', async () => {
   await openCsrSection();
-  fireEvent.click(screen.getAllByLabelText('Delete').at(-1));
+  clickDelete('Camp');
 
-  expect(await screen.findByText(/used by 2 activities, so it can't be deleted/)).toBeInTheDocument();
+  const dialog = await screen.findByRole('dialog');
+  expect(within(dialog).getByText('Delete the activity type "Camp"? This cannot be undone.'))
+    .toBeInTheDocument();
+  expect(csrAPI.activityTypes.delete).not.toHaveBeenCalled();
+  expect(within(typesPanel()).getByText('Camp')).toBeInTheDocument();
+});
+
+test('Cancel deletes nothing and keeps the type', async () => {
+  await openCsrSection();
+  clickDelete('Camp');
+  fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Cancel' }));
+
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  expect(csrAPI.activityTypes.delete).not.toHaveBeenCalled();
+  expect(within(typesPanel()).getByText('Camp')).toBeInTheDocument();
+});
+
+test('confirming deletes by id, then the list is read again from the server', async () => {
+  await openCsrSection();
+  expect(csrAPI.activityTypes.getAll).toHaveBeenCalledTimes(1);
+  clickDelete('Camp');
+  await confirmDelete();
+
+  await waitFor(() => expect(csrAPI.activityTypes.delete).toHaveBeenCalledWith(5));
   await waitFor(() => expect(csrAPI.activityTypes.getAll).toHaveBeenCalledTimes(2));
+  await waitFor(() => expect(within(typesPanel()).queryByText('Camp')).not.toBeInTheDocument());
+  expect(within(typesPanel()).getByText('Trial')).toBeInTheDocument();
+  expect(configAPI.delete).not.toHaveBeenCalled();
+});
+
+test('a type in use is refused by the server, the reason shows in the panel and the type stays', async () => {
+  const reason = "This activity type is used by 2 activities, so it can't be deleted.";
+  csrAPI.activityTypes.delete.mockRejectedValue(
+    Object.assign(new Error(reason), { response: { status: 409, data: { detail: reason } } }),
+  );
+  await openCsrSection();
+  clickDelete('Trial');
+  await confirmDelete();
+
+  expect(await within(typesPanel()).findByText(reason)).toBeInTheDocument();
+  await waitFor(() => expect(csrAPI.activityTypes.getAll).toHaveBeenCalledTimes(2));
+  expect(within(typesPanel()).getByText('Trial')).toBeInTheDocument();
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+});
+
+test('the row is not removed before the server has answered', async () => {
+  let finish;
+  csrAPI.activityTypes.delete.mockImplementation(() => new Promise((resolve) => { finish = resolve; }));
+  await openCsrSection();
+  clickDelete('Camp');
+  await confirmDelete();
+
+  await waitFor(() => expect(csrAPI.activityTypes.delete).toHaveBeenCalledWith(5));
+  expect(within(typesPanel()).getByText('Camp')).toBeInTheDocument();
+  types = types.filter((t) => t.id !== 5);
+  finish(null);
+  await waitFor(() => expect(within(typesPanel()).queryByText('Camp')).not.toBeInTheDocument());
 });

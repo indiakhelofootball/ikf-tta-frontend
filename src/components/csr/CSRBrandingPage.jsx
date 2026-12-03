@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  Button, Stack, Snackbar, Alert,
+  Button, Stack, Snackbar, Alert, Typography,
   Dialog, DialogTitle, DialogContent, DialogActions, TextField, MenuItem,
   Box, InputAdornment,
 } from '@mui/material';
@@ -60,7 +60,11 @@ function BrandPreview({ name, colour, logo, loginImage }) {
   );
 }
 
-export default function CSRBrandingPage() {
+// The Branding page lists every grant's branding; a grant's Funder tab passes
+// its id and manages only that grant's row. onSaved tells the tab a save or
+// delete landed, since the logins' portal link is read from this row.
+export function BrandingManager({ projectId = null, onSaved }) {
+  const scoped = projectId != null;
   const navigate = useNavigate();
   const [rows, setRows] = useState([]);
   const [projects, setProjects] = useState([]);
@@ -93,7 +97,8 @@ export default function CSRBrandingPage() {
   useEffect(() => { load(); }, [load]);
 
   const openCreate = () => {
-    setForm(EMPTY); setErrors({}); setImages(NO_IMAGES); setSlugTouched(false);
+    setForm(scoped ? { ...EMPTY, projectId, slug: suggestSlug(funderOf(projectId)) } : EMPTY);
+    setErrors({}); setImages(NO_IMAGES); setSlugTouched(false);
     setModal({ open: true, editing: null });
   };
   const openEdit = (r) => {
@@ -248,6 +253,7 @@ export default function CSRBrandingPage() {
       notify('Branding saved.');
       setModal({ open: false, editing: null });
       load();
+      if (onSaved) onSaved();
     } catch (e) {
       const data = e?.response?.data || {};
       const refused = Object.keys(IMAGE_LABELS).find((kind) => data[kind]);
@@ -270,6 +276,7 @@ export default function CSRBrandingPage() {
         await csrAPI.branding.delete(r.id);
         notify('Branding deleted.');
         load();
+        if (onSaved) onSaved();
       } catch (e) {
         notify(e.message || 'Delete failed.', 'error');
       } finally {
@@ -279,40 +286,74 @@ export default function CSRBrandingPage() {
     },
   });
 
-  return (
-    <div className="csrx csrx-page csrx-narrow">
-      <div className="ph">
-        <div>
-          <h2>Client Portal Branding</h2>
-          <p>
-            White-label a funder&rsquo;s portal — logo, colours and login image,
-            per grant. The funder reaches their branded login at{' '}
-            <code>/client/&lt;slug&gt;/login</code>.
-          </p>
+  const shownRows = scoped ? rows.filter((r) => r.projectId === projectId) : rows;
+  const grantFunder = scoped ? funderOf(projectId) : '';
+
+  const content = (
+    <>
+      {scoped ? (
+        <Stack
+          direction={{ xs: 'column', sm: 'row' }} spacing={1}
+          sx={{ mb: 1.5, justifyContent: 'space-between', alignItems: { sm: 'flex-end' } }}
+        >
+          <div>
+            <Typography variant="h6" component="h3">Portal branding</Typography>
+            <Typography variant="body2" color="text.secondary">
+              The logo, colours and login image of this grant&rsquo;s funder portal, and the
+              link its logins sign in at. It belongs to this grant only
+              {grantFunder ? `; other grants of ${grantFunder} keep their own` : ''}. A login of
+              another grant that opens this one as another year sees this branding while it is
+              active, otherwise its own grant&rsquo;s.
+            </Typography>
+          </div>
+          {!loading && shownRows.length === 0 && (
+            <button type="button" className="newbtn" onClick={openCreate}>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M12 5v14M5 12h14" /></svg>
+              New
+            </button>
+          )}
+        </Stack>
+      ) : (
+        <div className="ph">
+          <div>
+            <h2>Client Portal Branding</h2>
+            <p>
+              White-label a funder&rsquo;s portal — logo, colours and login image,
+              per grant. The funder reaches their branded login at{' '}
+              <code>/client/&lt;slug&gt;/login</code>.
+            </p>
+          </div>
+          <button type="button" className="ghostbtn" onClick={() => navigate('/admin')}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M15 18l-6-6 6-6" /></svg>
+            Admin Settings
+          </button>
+          <button type="button" className="newbtn" onClick={openCreate}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M12 5v14M5 12h14" /></svg>
+            New
+          </button>
         </div>
-        <button type="button" className="ghostbtn" onClick={() => navigate('/admin')}>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M15 18l-6-6 6-6" /></svg>
-          Admin Settings
-        </button>
-        <button type="button" className="newbtn" onClick={openCreate}>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M12 5v14M5 12h14" /></svg>
-          New
-        </button>
-      </div>
+      )}
 
       {loading ? (
         <div className="loading"><div className="spin" /></div>
-      ) : rows.length === 0 ? (
+      ) : shownRows.length === 0 ? (
         <div className="panel">
-          <div className="empty">
-            <h3>No branding yet</h3>
-            Without a branding row a funder has no door of their own — this is
-            what turns <code>/client/&lt;slug&gt;/login</code> into a real page.
-          </div>
+          {scoped ? (
+            <div className="empty">
+              <h3>No branding for this grant yet</h3>
+              Without it, this grant&rsquo;s logins have no portal link of their own.
+            </div>
+          ) : (
+            <div className="empty">
+              <h3>No branding yet</h3>
+              Without a branding row a funder has no door of their own — this is
+              what turns <code>/client/&lt;slug&gt;/login</code> into a real page.
+            </div>
+          )}
         </div>
       ) : (
         <div className="twrap">
-          {rows.map((r) => (
+          {shownRows.map((r) => (
             <div className="setrow" key={r.id}>
               <span
                 className="swatch"
@@ -341,9 +382,10 @@ export default function CSRBrandingPage() {
           <Stack spacing={2} sx={{ mt: 1 }}>
             <TextField
               label="Project" value={form.projectId} onChange={setProject} select fullWidth
-              error={!!errors.projectId} helperText={errors.projectId} disabled={!!modal.editing}
+              error={!!errors.projectId} helperText={errors.projectId} disabled={!!modal.editing || scoped}
             >
-              {projects.map((p) => <MenuItem key={p.id} value={p.id}>{p.name}</MenuItem>)}
+              {(scoped ? projects.filter((p) => p.id === projectId) : projects)
+                .map((p) => <MenuItem key={p.id} value={p.id}>{p.name}</MenuItem>)}
             </TextField>
             <TextField
               label="Funder name" value={funderName} fullWidth
@@ -405,6 +447,12 @@ export default function CSRBrandingPage() {
       >
         <Alert severity={toast.severity} onClose={() => setToast((s) => ({ ...s, open: false }))}>{toast.message}</Alert>
       </Snackbar>
-    </div>
+    </>
   );
+
+  return scoped ? content : <div className="csrx csrx-page csrx-narrow">{content}</div>;
+}
+
+export default function CSRBrandingPage() {
+  return <BrandingManager />;
 }

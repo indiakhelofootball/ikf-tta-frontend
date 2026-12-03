@@ -30,16 +30,25 @@ jest.mock('../../services/api', () => ({
     grantTrials: jest.fn(),
   },
   trialsAPI: { getAll: jest.fn() },
+  configAPI: { getByCategory: jest.fn() },
 }));
 
+// The shared cache as it stood at login: stale on purpose. A retired workshop
+// is still in it and one added since is not, so a form that read it instead of
+// the server would show the wrong list.
 jest.mock('../../utils/adminStorage', () => ({
-  getWorkshopNames: () => [{ id: 1, name: 'Career Guidance' }],
+  getWorkshopNames: () => [{ id: 1, name: 'Career Guidance' }, { id: 9, name: 'Retired Workshop' }],
   getTrainingProgrammes: () => [{ id: 2, name: 'Financial Literacy' }],
 }));
 
 jest.mock('../../hooks/useConfigVersion', () => ({ __esModule: true, default: () => 0 }));
 
-const { csrAPI, trialsAPI } = require('../../services/api');
+const { csrAPI, trialsAPI, configAPI } = require('../../services/api');
+
+const SERVER_LISTS = {
+  workshop_name: [{ id: 1, value: 'Career Guidance' }],
+  training_programme: [{ id: 2, value: 'Financial Literacy' }],
+};
 
 const typesLoaded = () => waitFor(
   () => expect(screen.getByRole('combobox', { name: /activity type/i })).toBeEnabled(),
@@ -74,6 +83,7 @@ beforeEach(() => {
   trialsAPI.getAll.mockResolvedValue([]);
   csrAPI.grantTrials.mockResolvedValue([]);
   csrAPI.projects.getById.mockResolvedValue({ id: 11, cities: [] });
+  configAPI.getByCategory.mockImplementation((category) => Promise.resolve(SERVER_LISTS[category] || []));
 });
 
 describe('no grant to attach to', () => {
@@ -616,6 +626,7 @@ describe('D-019: the activity city comes from the grant', () => {
     render(<CSRActivityFormPage />);
     const workshop = await screen.findByLabelText(/^workshop$/i);
     await waitFor(() => expect(workshop).toHaveValue('Goal Setting (removed in TTA)'));
+    await waitFor(() => expect(workshop).toBeEnabled());
     await userEvent.click(workshop);
     expect(within(screen.getByRole('listbox')).getByRole('option', { name: 'Goal Setting (removed in TTA)' })).toHaveAttribute('aria-selected', 'true');
     expect(within(screen.getByRole('listbox')).getByRole('option', { name: 'Career Guidance' })).toBeInTheDocument();
@@ -631,6 +642,7 @@ describe('D-019: the activity city comes from the grant', () => {
     render(<CSRActivityFormPage />);
     const programme = await screen.findByLabelText(/training programme/i);
     await waitFor(() => expect(programme).toHaveValue('Digital Skills (removed in TTA)'));
+    await waitFor(() => expect(programme).toBeEnabled());
     await userEvent.click(programme);
     expect(within(screen.getByRole('listbox')).getByRole('option', { name: 'Digital Skills (removed in TTA)' })).toHaveAttribute('aria-selected', 'true');
   });
@@ -687,5 +699,145 @@ describe('the form names the grant, TTA project and season it belongs to', () =>
     csrAPI.projects.getById.mockResolvedValue({ ...GRANT, ttaProjectName: '', season: '' });
     render(<CSRActivityFormPage />);
     expect(await screen.findByText('Grant: Grassroots Football')).toBeInTheDocument();
+  });
+});
+
+// Owner rule (7 Sep): an Admin list is fetched when the form opens, never read
+// from the login-time cache, and the form waits for it rather than offering a
+// list it knows may be out of date.
+describe('Admin lists are fetched when the form opens', () => {
+  const deferred = () => {
+    let resolve;
+    let reject;
+    const promise = new Promise((res, rej) => { resolve = res; reject = rej; });
+    return { promise, resolve, reject };
+  };
+  const listOf = (picker) => async () => {
+    await userEvent.click(picker);
+    const names = within(screen.getByRole('listbox')).getAllByRole('option').map((o) => o.textContent);
+    await userEvent.keyboard('{Escape}');
+    return names;
+  };
+
+  test('the workshop picker says it is loading, then offers the list the server sent', async () => {
+    mockSearch = new URLSearchParams({ project: '11' });
+    const workshops = deferred();
+    configAPI.getByCategory.mockImplementation((category) => (
+      category === 'workshop_name' ? workshops.promise : Promise.resolve(SERVER_LISTS[category] || [])
+    ));
+    render(<CSRActivityFormPage />);
+    await typesLoaded();
+    await userEvent.type(screen.getByLabelText(/title/i), 'Career day');
+    await pick(/activity type/i, 'Career Workshop');
+
+    const picker = screen.getByLabelText(/^workshop$/i);
+    expect(picker).toBeDisabled();
+    expect(picker).toHaveAccessibleDescription('Loading workshops…');
+    expect(screen.getByRole('button', { name: /save/i })).toBeDisabled();
+
+    workshops.resolve([{ id: 1, value: 'Career Guidance' }, { id: 3, value: 'Goal Setting' }]);
+    await waitFor(() => expect(picker).toBeEnabled());
+    expect(picker).toHaveAccessibleDescription('For a workshop activity. Leave blank otherwise.');
+    expect(screen.getByRole('button', { name: /save/i })).toBeEnabled();
+    expect(await listOf(picker)()).toEqual(['Career Guidance', 'Goal Setting']);
+    expect(configAPI.getByCategory).toHaveBeenCalledWith('workshop_name');
+  });
+
+  test('a workshop added in Admin after login is offered, and one retired since is not', async () => {
+    mockSearch = new URLSearchParams({ project: '11' });
+    configAPI.getByCategory.mockImplementation((category) => Promise.resolve(
+      category === 'workshop_name'
+        ? [{ id: 1, value: 'Career Guidance' }, { id: 4, value: 'Added After Login' }]
+        : SERVER_LISTS[category] || [],
+    ));
+    render(<CSRActivityFormPage />);
+    await typesLoaded();
+    await pick(/activity type/i, 'Career Workshop');
+    const picker = screen.getByLabelText(/^workshop$/i);
+    await waitFor(() => expect(picker).toBeEnabled());
+
+    expect(await listOf(picker)()).toEqual(['Career Guidance', 'Added After Login']);
+  });
+
+  test('a training programme added after login is offered', async () => {
+    mockSearch = new URLSearchParams({ project: '11' });
+    csrAPI.activityTypes.getAll.mockResolvedValue([...TYPES, { id: 12, name: 'Coach Training', isMaster: false }]);
+    configAPI.getByCategory.mockImplementation((category) => Promise.resolve(
+      category === 'training_programme'
+        ? [{ id: 2, value: 'Financial Literacy' }, { id: 5, value: 'Coaching Level 1' }]
+        : SERVER_LISTS[category] || [],
+    ));
+    render(<CSRActivityFormPage />);
+    await typesLoaded();
+    await pick(/activity type/i, 'Coach Training');
+    const picker = screen.getByLabelText(/training programme/i);
+    await waitFor(() => expect(picker).toBeEnabled());
+
+    expect(await listOf(picker)()).toEqual(['Financial Literacy', 'Coaching Level 1']);
+  });
+
+  test('a failed fetch says so with Retry, keeps Save disabled, and Retry loads the list', async () => {
+    mockSearch = new URLSearchParams({ project: '11' });
+    configAPI.getByCategory.mockImplementation((category) => (
+      category === 'workshop_name'
+        ? Promise.reject(new Error('Network error'))
+        : Promise.resolve(SERVER_LISTS[category] || [])
+    ));
+    render(<CSRActivityFormPage />);
+    await typesLoaded();
+    await userEvent.type(screen.getByLabelText(/title/i), 'Career day');
+    await pick(/activity type/i, 'Career Workshop');
+
+    const picker = screen.getByLabelText(/^workshop$/i);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not load the workshops.');
+    expect(picker).toBeDisabled();
+    const save = screen.getByRole('button', { name: /save/i });
+    expect(save).toBeDisabled();
+    await userEvent.click(save);
+    expect(csrAPI.activities.create).not.toHaveBeenCalled();
+
+    configAPI.getByCategory.mockImplementation((category) => Promise.resolve(SERVER_LISTS[category] || []));
+    await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    await waitFor(() => expect(picker).toBeEnabled());
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByRole('button', { name: /save/i })).toBeEnabled();
+    expect(await listOf(picker)()).toEqual(['Career Guidance']);
+  });
+
+  test('a failed workshop list does not hold up a type that has no workshop field', async () => {
+    mockSearch = new URLSearchParams({ project: '11' });
+    csrAPI.activities.create.mockResolvedValue({});
+    configAPI.getByCategory.mockImplementation((category) => (
+      category === 'workshop_name'
+        ? Promise.reject(new Error('Network error'))
+        : Promise.resolve(SERVER_LISTS[category] || [])
+    ));
+    render(<CSRActivityFormPage />);
+    await typesLoaded();
+    await userEvent.type(screen.getByLabelText(/title/i), 'Nashik Trial');
+    await pick(/activity type/i, 'District Trial');
+    await userEvent.click(screen.getByRole('button', { name: /save/i }));
+    await waitFor(() => expect(csrAPI.activities.create).toHaveBeenCalled());
+  });
+
+  test('an edit shows its retired workshop while the list loads, and keeps it once it lands', async () => {
+    mockParams = { id: '5' };
+    const workshops = deferred();
+    configAPI.getByCategory.mockImplementation((category) => (
+      category === 'workshop_name' ? workshops.promise : Promise.resolve(SERVER_LISTS[category] || [])
+    ));
+    csrAPI.activities.getById.mockResolvedValue({
+      ...ACTIVITY, activityTypeId: 11, workshopId: 4, workshopName: 'Goal Setting (removed in TTA)',
+    });
+    render(<CSRActivityFormPage />);
+    const picker = await screen.findByLabelText(/^workshop$/i);
+    await waitFor(() => expect(picker).toHaveValue('Goal Setting (removed in TTA)'));
+    expect(picker).toBeDisabled();
+    expect(screen.getByRole('button', { name: /save/i })).toBeDisabled();
+
+    workshops.resolve([{ id: 1, value: 'Career Guidance' }]);
+    await waitFor(() => expect(picker).toBeEnabled());
+    expect(picker).toHaveValue('Goal Setting (removed in TTA)');
+    expect(await listOf(picker)()).toEqual(['Career Guidance', 'Goal Setting (removed in TTA)']);
   });
 });

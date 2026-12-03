@@ -18,11 +18,13 @@ const fmtDay = (value) => {
   return d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
 };
 
-function OnboardModal({ open, projects, onClose, onSave, saving }) {
+function OnboardModal({ open, projects, defaultProjectId = '', onClose, onSave, saving }) {
   const [form, setForm] = useState(EMPTY);
   const [errors, setErrors] = useState({});
 
-  useEffect(() => { if (open) { setForm(EMPTY); setErrors({}); } }, [open]);
+  useEffect(() => {
+    if (open) { setForm({ ...EMPTY, projectId: defaultProjectId }); setErrors({}); }
+  }, [open, defaultProjectId]);
 
   const setField = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
 
@@ -250,7 +252,11 @@ function SendDetailsDialog({ details, onClose, notify }) {
   );
 }
 
-export default function CSRClientsPage() {
+// The Funders page lists every login; a grant's Funder tab passes its id and
+// gets only the logins that sign in to it, plus a read-only line for each login
+// of another grant that has this one ticked as another year.
+export function FunderLogins({ projectId = null }) {
+  const scoped = projectId != null;
   const [clients, setClients] = useState([]);
   const [projects, setProjects] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -362,21 +368,44 @@ export default function CSRClientsPage() {
     }
   };
 
-  return (
-    <div className="csrx csrx-page">
-      <div className="ph">
-        <div>
-          <h2>Funders</h2>
-          <p>
-            Each funder gets a read-only login onto one grant. They sign in with the
-            password you set, and can change it from their portal.
-          </p>
+  const shown = scoped ? clients.filter((c) => c.projectId === projectId) : clients;
+  const alsoOpen = scoped
+    ? clients.filter((c) => c.projectId !== projectId && (c.extraProjects || []).some((p) => p.id === projectId))
+    : [];
+  const onboardButton = (
+    <button type="button" className="newbtn" onClick={() => setModalOpen(true)}>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M12 5v14M5 12h14" /></svg>
+      Onboard Funder
+    </button>
+  );
+
+  const content = (
+    <>
+      {scoped ? (
+        <Stack
+          direction={{ xs: 'column', sm: 'row' }} spacing={1}
+          sx={{ mb: 1.5, justifyContent: 'space-between', alignItems: { sm: 'flex-end' } }}
+        >
+          <div>
+            <Typography variant="h6" component="h3">Funder logins</Typography>
+            <Typography variant="body2" color="text.secondary">
+              The read-only logins that sign in to this grant.
+            </Typography>
+          </div>
+          {onboardButton}
+        </Stack>
+      ) : (
+        <div className="ph">
+          <div>
+            <h2>Funders</h2>
+            <p>
+              Each funder gets a read-only login onto one grant. They sign in with the
+              password you set, and can change it from their portal.
+            </p>
+          </div>
+          {onboardButton}
         </div>
-        <button type="button" className="newbtn" onClick={() => setModalOpen(true)}>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M12 5v14M5 12h14" /></svg>
-          Onboard Funder
-        </button>
-      </div>
+      )}
 
       {loading ? (
         <div className="loading"><div className="spin" /></div>
@@ -390,13 +419,20 @@ export default function CSRClientsPage() {
             {['Onboarded', 'Funder', 'Email', 'Grant', 'Access'].map((h) => <span key={h}>{h}</span>)}
           </div>
 
-          {clients.length === 0 ? (
-            <div className="empty">
-              <h3>No funders onboarded yet</h3>
-              Onboarding a funder creates their portal login and ties it to one
-              grant — they see that grant and nothing else.
-            </div>
-          ) : clients.map((c) => (
+          {shown.length === 0 ? (
+            scoped ? (
+              <div className="empty">
+                <h3>No funder login on this grant yet</h3>
+                Onboarding a funder creates their portal login and ties it to this grant.
+              </div>
+            ) : (
+              <div className="empty">
+                <h3>No funders onboarded yet</h3>
+                Onboarding a funder creates their portal login and ties it to one
+                grant — they see that grant and nothing else.
+              </div>
+            )
+          ) : shown.map((c) => (
             <div className="lwrap" key={c.id}>
               <div className="lgrid lgrid--funders lrow">
                 <span className="fig nowrap">{fmtDay(c.createdAt)}</span>
@@ -419,7 +455,9 @@ export default function CSRClientsPage() {
                       </button>
                     </span>
                   ) : (
-                    <span className="portal-path">No portal link. Set it up on the Branding page.</span>
+                    <span className="portal-path">
+                      {scoped ? 'No portal link. Set it up under Portal branding below.' : 'No portal link. Set it up on the Branding page.'}
+                    </span>
                   )}
                   {(c.extraProjects || []).length > 0 && (
                     <span className="portal-path">
@@ -443,7 +481,7 @@ export default function CSRClientsPage() {
             </div>
           ))}
 
-          {clients.length > 0 && (
+          {!scoped && clients.length > 0 && (
             <div className="tfoot">
               <span className="cnt">
                 Showing {clients.length} of {clients.length}
@@ -454,9 +492,37 @@ export default function CSRClientsPage() {
         </div>
       )}
 
+      {!loading && alsoOpen.length > 0 && (
+        <section aria-label="Logins of other grants that also open this one">
+          <Typography variant="subtitle2" component="h4" sx={{ mt: 3 }}>
+            Also open this grant as another year
+          </Typography>
+          <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+            These logins sign in to another grant and have this one ticked as another year.
+            They are managed on their own grant&rsquo;s Funder tab or on the Funders page.
+          </Typography>
+          <div className="twrap">
+            {alsoOpen.map((c) => (
+              <div className="lwrap" key={c.id}>
+                <div className="lgrid lgrid--funders lrow">
+                  <span className="fig nowrap">{fmtDay(c.createdAt)}</span>
+                  <span className="t1">{c.name}</span>
+                  <span className="t2">{c.email}</span>
+                  <span className="t2">Signs in to {c.projectName}</span>
+                  <span className="lend">
+                    {!c.isActive && <span className="pill wait">Revoked</span>}
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
       <OnboardModal
         open={modalOpen}
-        projects={projects}
+        projects={scoped ? projects.filter((p) => p.id === projectId) : projects}
+        defaultProjectId={scoped ? projectId : ''}
         onClose={() => setModalOpen(false)}
         onSave={handleSave}
         saving={saving}
@@ -500,6 +566,12 @@ export default function CSRClientsPage() {
           {toast.message}
         </Alert>
       </Snackbar>
-    </div>
+    </>
   );
+
+  return scoped ? content : <div className="csrx csrx-page">{content}</div>;
+}
+
+export default function CSRClientsPage() {
+  return <FunderLogins />;
 }

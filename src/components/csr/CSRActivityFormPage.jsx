@@ -5,15 +5,15 @@
 // Fields, validation, the type cascade and payload shape are carried over
 // unchanged from CSRActivityModal; the comments explaining WHY a field behaves
 // as it does come with them.
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 
 import { csrAPI } from '../../services/api';
 import ActivityPhotos from './ActivityPhotos';
 import CSRCombobox from './CSRCombobox';
 import { activityFormFunderLine, defaultStatusFor, localToday } from './activityVisibility';
-import { getWorkshopNames, getTrainingProgrammes } from '../../utils/adminStorage';
-import useConfigVersion from '../../hooks/useConfigVersion';
+import useFreshConfigList from './useFreshConfigList';
+import ConfigListHelp from './ConfigListHelp';
 import { GRANT_TABS, grantTabState } from './grantTabs';
 import '../../styles/csrDesign.css';
 
@@ -201,11 +201,10 @@ export default function CSRActivityFormPage() {
     return () => { active = false; };
   }, []);
 
-  // Re-read the catalogs when refreshAllFromAPI lands, instead of freezing
-  // whatever was cached at mount.
-  const cfgVersion = useConfigVersion();
-  const workshops = useMemo(() => getWorkshopNames(), [cfgVersion]);
-  const programmes = useMemo(() => getTrainingProgrammes(), [cfgVersion]);
+  const workshopList = useFreshConfigList('workshop_name');
+  const programmeList = useFreshConfigList('training_programme');
+  const workshops = workshopList.items;
+  const programmes = programmeList.items;
 
   // An activity can hold a partner whose Admin entry has since stopped being a
   // Partner. It stays selectable for that activity, so an edit does not
@@ -324,6 +323,9 @@ export default function CSRActivityFormPage() {
   const selectedType = activityTypes.find((t) => t.id === Number(form.activityTypeId));
   const kind = kindOfTypeName(selectedType?.name);
   const showField = (name) => KIND_FIELDS[kind].includes(name);
+  // A picker on screen whose list has not arrived cannot be trusted to save.
+  const listPending = (showField('workshopId') && workshopList.status !== 'ready')
+    || (showField('trainingProgrammeId') && programmeList.status !== 'ready');
   // A saved link to a trial outside this grant's list stays visible as itself,
   // so the select does not show "none" while the record still holds it.
   const trialOptions = form.linkedTrialId !== '' && !trials.some((t) => t.id === Number(form.linkedTrialId))
@@ -575,14 +577,14 @@ export default function CSRActivityFormPage() {
                   onChange={setValue('workshopId')}
                   placeholder="Search workshops"
                   emptyText="No workshop matches."
-                  disabled={workshopOptions.length === 0}
+                  disabled={workshopList.status !== 'ready' || workshopOptions.length === 0}
                   aria-describedby="a-workshop-help"
                 />
-                <p id="a-workshop-help" className="pform-help">
+                <ConfigListHelp id="a-workshop-help" list={workshopList} noun="workshops">
                   {workshops.length === 0
                     ? 'No workshops yet. They are added in Admin > CSR > Workshop Names, by an admin.'
                     : 'For a workshop activity. Leave blank otherwise.'}
-                </p>
+                </ConfigListHelp>
               </div>
             )}
 
@@ -596,14 +598,14 @@ export default function CSRActivityFormPage() {
                   onChange={setValue('trainingProgrammeId')}
                   placeholder="Search training programmes"
                   emptyText="No training programme matches."
-                  disabled={programmeOptions.length === 0}
+                  disabled={programmeList.status !== 'ready' || programmeOptions.length === 0}
                   aria-describedby="a-programme-help"
                 />
-                <p id="a-programme-help" className="pform-help">
+                <ConfigListHelp id="a-programme-help" list={programmeList} noun="training programmes">
                   {programmes.length === 0
                     ? 'No training programmes yet. They are added in Admin > CSR > Training Programmes, by an admin.'
                     : 'For a multi-month training. Pair it with the start and end dates above.'}
-                </p>
+                </ConfigListHelp>
               </div>
             )}
 
@@ -687,7 +689,7 @@ export default function CSRActivityFormPage() {
           <button type="button" className="ghostbtn" onClick={() => leave()} disabled={saving}>
             Cancel
           </button>
-          <button type="submit" className="newbtn" disabled={saving || noTypes}>
+          <button type="submit" className="newbtn" disabled={saving || noTypes || listPending}>
             {saving ? 'Saving…' : 'Save'}
           </button>
           <p className="pform-help" aria-live="polite">{activityFormFunderLine(form, localToday())}</p>

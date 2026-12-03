@@ -19,11 +19,15 @@ jest.mock('../../services/api', () => ({
       create: jest.fn(), update: jest.fn(),
     },
   },
+  configAPI: { getByCategory: jest.fn() },
 }));
 
+// mockCategories is what the server holds now. mockCachedCategories is the
+// shared cache as it stood at login; the form must never read it.
 let mockCategories = [];
+let mockCachedCategories = [];
 jest.mock('../../utils/adminStorage', () => ({
-  getPartnerCategories: () => mockCategories,
+  getPartnerCategories: () => mockCachedCategories,
   addConfigOption: jest.fn(),
 }));
 
@@ -36,7 +40,8 @@ jest.mock('../../auth/useGrants', () => ({
   default: () => ({ canView: () => true, canEdit: (mod) => mod === 'config' && mockCanEditConfig }),
 }));
 
-const { csrAPI } = require('../../services/api');
+const { csrAPI, configAPI } = require('../../services/api');
+const serverCategories = () => Promise.resolve(mockCategories.map((c) => ({ id: c.id, value: c.name })));
 const { addConfigOption } = require('../../utils/adminStorage');
 
 const CATEGORIES = [
@@ -73,7 +78,9 @@ beforeEach(() => {
   jest.clearAllMocks();
   mockParams = {};
   mockCategories = CATEGORIES;
+  mockCachedCategories = CATEGORIES;
   mockCfgVersion = 0;
+  configAPI.getByCategory.mockImplementation(serverCategories);
   mockCanEditConfig = false;
   csrAPI.partnerRecords.vendorOptions.mockResolvedValue(VENDORS);
   csrAPI.partnerRecords.vendorRecords.mockResolvedValue([]);
@@ -333,5 +340,75 @@ describe('editing a partner', () => {
       expect(screen.queryByText(new RegExp(v))).not.toBeInTheDocument();
     });
     expect(screen.queryByText(/PAN|bank|address/i)).not.toBeInTheDocument();
+  });
+});
+
+// Owner rule (7 Sep): partner types are fetched when the form opens, never read
+// from the login-time cache.
+describe('partner types are fetched when the form opens', () => {
+  const deferred = () => {
+    let resolve;
+    const promise = new Promise((res) => { resolve = res; });
+    return { promise, resolve };
+  };
+  const expectTypes = (names) => {
+    const boxes = within(screen.getByRole('group', { name: TYPES })).getAllByRole('checkbox');
+    expect(boxes).toHaveLength(names.length);
+    boxes.forEach((box, i) => expect(box).toHaveAccessibleName(names[i]));
+  };
+
+  test('says it is loading, holds Save, then shows the types the server sent', async () => {
+    const pending = deferred();
+    configAPI.getByCategory.mockReturnValue(pending.promise);
+    render(<CSRPartnerFormPage />);
+    await screen.findByRole('combobox', { name: NAME });
+
+    expect(screen.getByRole('group', { name: TYPES })).toHaveAccessibleDescription('Loading partner types…');
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /save/i })).toBeDisabled();
+
+    pending.resolve([{ id: 7, value: 'Life Skills' }, { id: 8, value: 'Player Development' }]);
+    await waitFor(() => expectTypes(['Life Skills', 'Player Development']));
+    expect(screen.getByRole('group', { name: TYPES }))
+      .toHaveAccessibleDescription('Added in Admin > CSR > CSR Partner Types, by an admin.');
+    expect(screen.getByRole('button', { name: /save/i })).toBeEnabled();
+    expect(configAPI.getByCategory).toHaveBeenCalledWith('partner_category');
+  });
+
+  test('a type added in Admin after login is offered, and one retired since is not', async () => {
+    mockCachedCategories = [...CATEGORIES, { id: 9, name: 'Retired Type' }];
+    mockCategories = [...CATEGORIES, { id: 10, name: 'Added After Login' }];
+    render(<CSRPartnerFormPage />);
+    await screen.findByRole('combobox', { name: NAME });
+    await waitFor(() => expectTypes(['Life Skills', 'Player Development', 'Added After Login']));
+  });
+
+  test('a failed fetch says so with Retry, keeps Save disabled, and Retry loads the types', async () => {
+    configAPI.getByCategory.mockRejectedValue(new Error('Network error'));
+    render(<CSRPartnerFormPage />);
+    await screen.findByRole('combobox', { name: NAME });
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not load the partner types.');
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /save/i })).toBeDisabled();
+
+    configAPI.getByCategory.mockImplementation(serverCategories);
+    await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    await waitFor(() => expectTypes(['Life Skills', 'Player Development']));
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByRole('button', { name: /save/i })).toBeEnabled();
+  });
+
+  test('an edit keeps its retired type, marked, once the fresh list lands', async () => {
+    mockParams = { id: '5' };
+    mockCachedCategories = CATEGORIES;
+    mockCategories = [{ id: 7, name: 'Life Skills' }];
+    csrAPI.partnerRecords.getById.mockResolvedValue({
+      id: 5, vendorNameId: 31, name: 'A1 Classes', isActive: true, vendorRecord: null,
+      partnerCategoryIds: [7, 8], partnerCategoryNames: ['Life Skills', 'Player Development'],
+    });
+    render(<CSRPartnerFormPage />);
+    await screen.findByLabelText(NAME);
+    await waitFor(() => expectTypes(['Life Skills', 'Player Development (removed in TTA)']));
+    expect(typeBox('Player Development (removed in TTA)')).toBeChecked();
   });
 });
