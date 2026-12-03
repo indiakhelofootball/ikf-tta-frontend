@@ -30,6 +30,7 @@ import { trialsAPI } from '../../services/api';
 import useGrants from '../../auth/useGrants';
 import useRefetchOnFocus from '../../hooks/useRefetchOnFocus';
 import TrialDeleteDialog from './TrialDeleteDialog';
+import CsrInUseDialog, { csrInUseDetail } from './CsrInUseDialog';
 import { CITY_SORT_OPTIONS, MONTHS } from './trialConstants';
 import {
   buildCityOptions, filterCityOptions, cityOptionLabel, cityOptionHint,
@@ -110,6 +111,10 @@ function ProjectDashboard() {
   const [deletingCity, setDeletingCity] = useState(null);
   const [deleteCitySaving, setDeleteCitySaving] = useState(false);
 
+  // A removal CSR still uses: the server's explanation, and the resend.
+  const [csrConfirm, setCsrConfirm] = useState(null);
+  const [csrBusy, setCsrBusy] = useState(false);
+
 
   // ── Load ──────────────────────────────────────────────────────────
   useEffect(() => { loadTrial(); }, [id]);
@@ -183,9 +188,35 @@ function ProjectDashboard() {
   useEffect(() => { setPage(1); }, [search, filterState, sortBy]);
 
   // ── Project edit / delete ─────────────────────────────────────────
-  const handleDeleteProject = async (t) => {
-    await trialsAPI.delete(t.id);
+  const handleDeleteProject = async (t, confirmCsr = false) => {
+    try {
+      await trialsAPI.delete(t.id, { confirmCsr });
+    } catch (err) {
+      const detail = csrInUseDetail(err);
+      if (!detail || confirmCsr) throw err;
+      setDeleteOpen(false);
+      setCsrConfirm({ detail, resend: () => handleDeleteProject(t, true) });
+      return;
+    }
+    setCsrConfirm(null);
     navigate('/trials');
+  };
+
+  const cancelCsrConfirm = () => {
+    setCsrConfirm(null);
+    setDeletingCity(null);
+  };
+
+  const removeAnyway = async () => {
+    setCsrBusy(true);
+    try {
+      await csrConfirm.resend();
+    } catch (err) {
+      setCsrConfirm(null);
+      showToast(err.message || 'Failed to remove', 'error');
+    } finally {
+      setCsrBusy(false);
+    }
   };
 
   // ── Add city ──────────────────────────────────────────────────────
@@ -381,15 +412,22 @@ function ProjectDashboard() {
   };
 
   // ── Delete city ───────────────────────────────────────────────────
-  const handleDeleteCity = async () => {
+  const handleDeleteCity = async (confirmCsr = false) => {
     setDeleteCitySaving(true);
     try {
-      const data = await trialsAPI.removeCity(id, deletingCity.code);
+      const data = await trialsAPI.removeCity(id, deletingCity.code, { confirmCsr });
       setTrial(data.trial);
       setDeletingCity(null);
+      setCsrConfirm(null);
       showToast('Region removed');
     } catch (err) {
-      showToast(err.message || 'Failed to remove', 'error');
+      const detail = csrInUseDetail(err);
+      if (detail && !confirmCsr) {
+        setCsrConfirm({ detail, resend: () => handleDeleteCity(true) });
+      } else {
+        setCsrConfirm(null);
+        showToast(err.message || 'Failed to remove', 'error');
+      }
     } finally {
       setDeleteCitySaving(false);
     }
@@ -1125,7 +1163,7 @@ function ProjectDashboard() {
       </Dialog>
 
       {/* ── Delete city confirm ── */}
-      <Dialog open={!!deletingCity} onClose={() => !deleteCitySaving && setDeletingCity(null)}
+      <Dialog open={!!deletingCity && !csrConfirm} onClose={() => !deleteCitySaving && setDeletingCity(null)}
         PaperProps={{ sx: { borderRadius: '16px', maxWidth: 400 } }}>
         <DialogTitle sx={{ pb: 1 }}>Remove Region?</DialogTitle>
         <DialogContent>
@@ -1139,7 +1177,7 @@ function ProjectDashboard() {
             sx={{ textTransform: 'none', fontWeight: 600, borderRadius: 2 }}>
             Cancel
           </Button>
-          <Button variant="contained" color="error" onClick={handleDeleteCity} disabled={deleteCitySaving}
+          <Button variant="contained" color="error" onClick={() => handleDeleteCity()} disabled={deleteCitySaving}
             startIcon={deleteCitySaving ? <CircularProgress size={14} color="inherit" /> : null}
             sx={{ textTransform: 'none', fontWeight: 700, borderRadius: 2, boxShadow: 'none' }}>
             {deleteCitySaving ? 'Removing...' : 'Remove'}
@@ -1153,6 +1191,13 @@ function ProjectDashboard() {
         onClose={() => setDeleteOpen(false)}
         trial={trial}
         onConfirmDelete={handleDeleteProject}
+      />
+
+      <CsrInUseDialog
+        detail={csrConfirm?.detail}
+        busy={csrBusy || deleteCitySaving}
+        onCancel={cancelCsrConfirm}
+        onConfirm={removeAnyway}
       />
 
 

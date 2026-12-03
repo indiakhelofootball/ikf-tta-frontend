@@ -165,6 +165,18 @@ test('D-019: names the cities this grant funds', async () => {
   expect(await screen.findByText('Cities this grant funds: Pune, Wardha')).toBeInTheDocument();
 });
 
+test('D-022: a held city that left the project or season in TTA is marked', async () => {
+  csrAPI.projects.getById.mockResolvedValue({
+    ...GRANT,
+    cities: [{ id: 1, cityName: 'Pune' }, { id: 2, cityName: 'Wardha' }],
+    staleCityIds: [2],
+  });
+  render(<CSRProjectDetailPage />);
+  expect(await screen.findByText(
+    'Cities this grant funds: Pune, Wardha (no longer in this project/season)',
+  )).toBeInTheDocument();
+});
+
 test('D-019: a linked grant with no cities says none are recorded', async () => {
   render(<CSRProjectDetailPage />);
   expect(await screen.findByText('No cities recorded for this grant.')).toBeInTheDocument();
