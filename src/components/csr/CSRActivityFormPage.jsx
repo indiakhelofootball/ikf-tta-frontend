@@ -693,7 +693,7 @@ export default function CSRActivityFormPage() {
           <button type="submit" className="newbtn" disabled={saving || noTypes || listPending}>
             {saving ? 'Saving…' : 'Save'}
           </button>
-          <p className="pform-help" aria-live="polite">{activityFormFunderLine(form, localToday())}</p>
+          <p className="pform-help" aria-live="polite">{activityFormFunderLine(form, localToday(), grant?.showHeldBackToFunder)}</p>
         </div>
       </form>
     </div>

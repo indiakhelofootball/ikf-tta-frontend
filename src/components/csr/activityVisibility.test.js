@@ -103,3 +103,38 @@ test('status pills: Planned waits, Cancelled is plain, Completed is the neutral 
   expect(activityStatusPillClass('Cancelled')).toBe('plain');
   expect(activityStatusPillClass('Completed')).toBe('closed');
 });
+
+// The grant's showHeldBackToFunder: the server's funder filter then sends
+// Cancelled and date-passed Planned activities too (funder_scope.activity_queryset).
+describe('the grant switch that shows held-back activities to the funder', () => {
+  const rows = [
+    ['Cancelled', { status: 'Cancelled', needsUpdate: false }],
+    ['overdue Planned', { status: 'Planned', needsUpdate: true }],
+    ['Completed', { status: 'Completed', needsUpdate: false }],
+    ['upcoming Planned', { status: 'Planned', needsUpdate: false }],
+  ];
+  const held = (a) => a.status === 'Cancelled' || (a.status === 'Planned' && a.needsUpdate);
+
+  describe.each(rows)('%s', (_, base) => {
+    test.each([
+      [true, false, !held(base)],
+      [true, true, true],
+      [false, false, false],
+      [false, true, false],
+    ])('visibleToClient %s, grant switch %s -> shown %s', (visibleToClient, showHeldBack, expected) => {
+      const a = { ...base, visibleToClient };
+      expect(isShownToFunder(a, showHeldBack)).toBe(expected);
+      expect(funderVisibilityLabel(a, showHeldBack))
+        .toBe(expected ? 'Visible to funder' : 'Not visible to funder');
+    });
+  });
+
+  test('the form line takes the same switch', () => {
+    const today = '2026-10-12';
+    const f = (over) => ({ visibleToClient: true, status: 'Completed', startDate: '', endDate: '', ...over });
+    expect(activityFormFunderLine(f({ status: 'Cancelled' }), today, true)).toBe('Visible to funder');
+    expect(activityFormFunderLine(f({ status: 'Planned', startDate: '2026-10-11' }), today, true)).toBe('Visible to funder');
+    expect(activityFormFunderLine(f({ status: 'Cancelled', visibleToClient: false }), today, true)).toBe('Not visible to funder');
+    expect(activityFormFunderLine(f({ status: 'Cancelled' }), today, false)).toBe('Not visible to funder');
+  });
+});

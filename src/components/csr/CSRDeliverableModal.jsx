@@ -1,14 +1,14 @@
 import React, { useState, useEffect } from 'react';
 import {
   Dialog, DialogTitle, DialogContent, DialogActions,
-  TextField, MenuItem, Button, Stack,
+  TextField, MenuItem, Button, Stack, FormControlLabel, Switch, Typography,
 } from '@mui/material';
 
 import { DELIVERABLE_STATUSES } from './csrContractRules';
 
 const EMPTY = {
   title: '', description: '', targetCount: '', completedCount: '',
-  dueDate: '', status: 'Pending',
+  dueDate: '', status: 'Pending', visibleToClient: true,
 };
 
 export default function CSRDeliverableModal({
@@ -26,6 +26,7 @@ export default function CSRDeliverableModal({
         completedCount: deliverable.completedCount ?? '',
         dueDate: deliverable.dueDate || '',
         status: deliverable.status || 'Pending',
+        visibleToClient: deliverable.visibleToClient !== false,
       });
     } else {
       setForm(EMPTY);
@@ -69,6 +70,7 @@ export default function CSRDeliverableModal({
       completedCount: form.completedCount === '' ? null : Number(form.completedCount),
       dueDate: form.dueDate || null,
       status: form.status,
+      visibleToClient: form.visibleToClient,
     });
   };
 
@@ -114,6 +116,22 @@ export default function CSRDeliverableModal({
               ))}
             </TextField>
           </Stack>
+          <div>
+            <FormControlLabel
+              label="Visible to funder"
+              control={(
+                <Switch
+                  checked={form.visibleToClient}
+                  onChange={(e) => setForm((f) => ({ ...f, visibleToClient: e.target.checked }))}
+                  slotProps={{ input: { role: 'switch', 'aria-describedby': 'd-visible-help' } }}
+                />
+              )}
+            />
+            <Typography id="d-visible-help" variant="body2" color="text.secondary">
+              The funder sees this deliverable&apos;s title, status, counts and due date on their portal,
+              unless you switch this off. The description stays internal.
+            </Typography>
+          </div>
         </Stack>
       </DialogContent>
       <DialogActions>

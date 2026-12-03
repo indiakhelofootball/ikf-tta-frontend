@@ -857,3 +857,23 @@ describe('Admin lists are fetched when the form opens', () => {
     expect(await listOf(picker)()).toEqual(['Career Guidance', 'Goal Setting (removed in TTA)']);
   });
 });
+
+describe("the line beside Save follows the grant's show-held-back switch", () => {
+  beforeEach(() => { mockParams = { id: '5' }; });
+
+  const line = () => screen.getByText(/^(Not visible|Visible) to funder$/, { selector: 'p' });
+
+  test.each([
+    ['Cancelled, grant switch off', { status: 'Cancelled' }, false, 'Not visible to funder'],
+    ['Cancelled, grant switch on', { status: 'Cancelled' }, true, 'Visible to funder'],
+    ['overdue Planned, grant switch off', { status: 'Planned', startDate: '2020-01-01' }, false, 'Not visible to funder'],
+    ['overdue Planned, grant switch on', { status: 'Planned', startDate: '2020-01-01' }, true, 'Visible to funder'],
+    ['switched off, grant switch on', { status: 'Cancelled', visibleToClient: false }, true, 'Not visible to funder'],
+  ])('%s', async (_, over, showHeldBackToFunder, expected) => {
+    csrAPI.activities.getById.mockResolvedValue({ ...ACTIVITY, visibleToClient: true, ...over });
+    csrAPI.projects.getById.mockResolvedValue({ id: 11, cities: [], showHeldBackToFunder });
+    render(<CSRActivityFormPage />);
+    await screen.findByDisplayValue('Bhilai Trial');
+    await waitFor(() => expect(line()).toHaveTextContent(expected));
+  });
+});

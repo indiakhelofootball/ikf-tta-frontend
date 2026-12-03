@@ -131,12 +131,17 @@ export default function CSRContractDetailView({
                       d.description || null,
                     ].filter(Boolean).join(' · ') || null}
                   />
-                  <Chip
-                    size="small"
-                    label={d.status}
-                    color={STATUS_COLOR[d.status] || 'default'}
-                    sx={{ mr: 1 }}
-                  />
+                  <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+                    <span className={`pill ${d.visibleToClient !== false ? 'act' : 'wait'}`}>
+                      {d.visibleToClient !== false ? 'Visible' : 'Not visible'}
+                    </span>
+                    <Chip
+                      size="small"
+                      label={d.status}
+                      color={STATUS_COLOR[d.status] || 'default'}
+                      sx={{ mr: 1 }}
+                    />
+                  </Stack>
                 </ListItem>
               );
             })}

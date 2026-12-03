@@ -1042,7 +1042,7 @@ export default function CSRProjectDetailPage() {
                     <span className="fig nowrap">{whenLabel(a)}</span>
                     <span className="setrow-c">
                       <span className="t1">{a.title}</span>
-                      <span className="t2">{funderVisibilityLabel(a)}</span>
+                      <span className="t2">{funderVisibilityLabel(a, project.showHeldBackToFunder)}</span>
                     </span>
                     {/* Location is back in its own column. It had been given up
                         to make room for the status, which put the status in the
