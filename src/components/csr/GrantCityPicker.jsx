@@ -5,12 +5,23 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 
 import { csrAPI } from '../../services/api';
 
-const label = (c, showTrial) => {
+export const STALE_CITY_NOTE = '(no longer in this project/season)';
+
+const label = (c, showTrial, stale) => {
   const where = c.state ? `${c.cityName}, ${c.state}` : c.cityName;
-  return showTrial ? `${where} (${c.trialCode})` : where;
+  const text = showTrial ? `${where} (${c.trialCode})` : where;
+  return stale.has(c.id) ? `${text} ${STALE_CITY_NOTE}` : text;
 };
 
-export default function GrantCityPicker({ projectRefId, season, value, onChange, error, onOptions }) {
+const NONE = [];
+
+// `held` and `staleIds` come from the stored grant. A city the grant already
+// holds can leave its project + season when the trial is edited in TTA; it is
+// then no longer offered, so it is listed here from the grant itself, marked,
+// and stays ticked unless someone unticks it.
+export default function GrantCityPicker({
+  projectRefId, season, value, onChange, error, onOptions, held = NONE, staleIds = NONE,
+}) {
   const [state, setState] = useState({ status: 'loading', options: [] });
   const [filter, setFilter] = useState('');
 
@@ -30,12 +41,17 @@ export default function GrantCityPicker({ projectRefId, season, value, onChange,
   useEffect(() => { load(); }, [load]);
 
   const { status, options } = state;
-  const showTrial = useMemo(() => new Set(options.map((c) => c.trialId)).size > 1, [options]);
+  const stale = useMemo(() => new Set(staleIds), [staleIds]);
+  const rows = useMemo(() => {
+    const offered = new Set(options.map((c) => c.id));
+    return [...options, ...held.filter((c) => !offered.has(c.id))];
+  }, [options, held]);
+  const showTrial = useMemo(() => new Set(rows.map((c) => c.trialId)).size > 1, [rows]);
   const shown = useMemo(() => {
     const q = filter.trim().toLowerCase();
-    if (!q) return options;
-    return options.filter((c) => label(c, showTrial).toLowerCase().includes(q));
-  }, [options, filter, showTrial]);
+    if (!q) return rows;
+    return rows.filter((c) => label(c, showTrial, stale).toLowerCase().includes(q));
+  }, [rows, filter, showTrial, stale]);
 
   const chosen = new Set(value);
   const toggle = (cid) => onChange(chosen.has(cid) ? value.filter((v) => v !== cid) : [...value, cid]);
@@ -55,13 +71,13 @@ export default function GrantCityPicker({ projectRefId, season, value, onChange,
         </p>
       )}
 
-      {status === 'ready' && options.length === 0 && (
+      {status === 'ready' && rows.length === 0 && (
         <p className="pform-cities-state">
           This TTA project and season has no trial cities yet. Add them in TTA first, then pick them here.
         </p>
       )}
 
-      {status === 'ready' && options.length > 0 && (
+      {status === 'ready' && rows.length > 0 && (
         <>
           <div className="pform-cities-tools">
             <input
@@ -70,13 +86,13 @@ export default function GrantCityPicker({ projectRefId, season, value, onChange,
               placeholder="Search cities"
               aria-describedby="csr-cities-help"
             />
-            <span className="pform-cities-state">{value.length} of {options.length} selected</span>
+            <span className="pform-cities-state">{value.length} of {rows.length} selected</span>
           </div>
           <div className="pform-cities" role="group" aria-label="Cities this grant funds">
             {shown.map((c) => (
               <label key={c.id} className="chk">
                 <input type="checkbox" checked={chosen.has(c.id)} onChange={() => toggle(c.id)} />
-                {label(c, showTrial)}
+                {label(c, showTrial, stale)}
               </label>
             ))}
             {shown.length === 0 && <p className="pform-cities-state">No city matches “{filter}”.</p>}

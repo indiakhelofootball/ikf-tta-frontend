@@ -459,6 +459,44 @@ describe('D-019: the grant picks the cities it funds', () => {
     expect(await screen.findByRole('checkbox', { name: 'Wardha, MH' })).toBeChecked();
     expect(screen.getByRole('checkbox', { name: 'Pune, MH' })).not.toBeChecked();
   });
+
+  describe('a held city whose trial left this project or season in TTA', () => {
+    const AKOLA = { id: 9, cityName: 'Akola', state: 'MH', trialId: 3, trialCode: 'S6' };
+    const STALE_NAME = 'Akola, MH (no longer in this project/season)';
+
+    beforeEach(() => {
+      mockParams = { id: '11' };
+      csrAPI.projects.getById.mockResolvedValue({ ...GRANT, cities: [CITIES[1], AKOLA], staleCityIds: [9] });
+      csrAPI.grantCityOptions.mockResolvedValue(CITIES);
+    });
+
+    test('is still listed, ticked and marked, and goes back on save', async () => {
+      csrAPI.projects.update.mockResolvedValue({ id: 11 });
+      render(<CSRProjectFormPage />);
+      expect(await screen.findByRole('checkbox', { name: STALE_NAME })).toBeChecked();
+      expect(screen.getByRole('checkbox', { name: 'Wardha, MH' })).toBeChecked();
+      expect(screen.getByText('2 of 3 selected')).toBeInTheDocument();
+
+      await listsLoaded();
+      await userEvent.click(screen.getByRole('button', { name: /^save$/i }));
+      await waitFor(() => expect(csrAPI.projects.update).toHaveBeenCalled());
+      expect(csrAPI.projects.update.mock.calls[0][1].cityIds).toEqual([2, 9]);
+    });
+
+    test('only the stale city carries the mark', async () => {
+      render(<CSRProjectFormPage />);
+      await screen.findByRole('checkbox', { name: STALE_NAME });
+      expect(screen.getAllByText(/no longer in this project\/season/)).toHaveLength(1);
+    });
+
+    test('is not offered once the season is changed', async () => {
+      render(<CSRProjectFormPage />);
+      await screen.findByRole('checkbox', { name: STALE_NAME });
+      await userEvent.selectOptions(screen.getByLabelText(/season/i, { selector: 'select' }), 'Season 1');
+      expect(await screen.findByText('0 of 2 selected')).toBeInTheDocument();
+      expect(screen.queryByRole('checkbox', { name: STALE_NAME })).toBeNull();
+    });
+  });
 });
 
 test('D-019: the city error clears once a city is ticked', async () => {

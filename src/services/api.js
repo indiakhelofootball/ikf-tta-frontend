@@ -444,8 +444,10 @@ export const trialsAPI = {
     });
   },
 
-  delete: async (id) => {
-    return apiService.request(`/trials/${id}/`, { method: 'DELETE' });
+  // A trial or city that CSR still uses answers 409 csr_in_use; resending with
+  // confirmCsr removes it anyway (D-022: CSR never blocks TTA).
+  delete: async (id, { confirmCsr = false } = {}) => {
+    return apiService.request(`/trials/${id}/${confirmCsr ? '?confirmCsr=true' : ''}`, { method: 'DELETE' });
   },
 
   checkNameExists: async (name) => {
@@ -468,8 +470,9 @@ export const trialsAPI = {
     });
   },
 
-  removeCity: async (trialId, cityCode) => {
-    return apiService.request(`/trials/${trialId}/cities/${encodeURIComponent(cityCode)}/`, {
+  removeCity: async (trialId, cityCode, { confirmCsr = false } = {}) => {
+    const confirm = confirmCsr ? '?confirmCsr=true' : '';
+    return apiService.request(`/trials/${trialId}/cities/${encodeURIComponent(cityCode)}/${confirm}`, {
       method: 'DELETE',
     });
   },

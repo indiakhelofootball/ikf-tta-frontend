@@ -22,6 +22,7 @@ import {
   activityStatusPillClass, funderVisibilityLabel, localToday, needsDatePassedPrompt,
 } from './activityVisibility';
 import DatePassedPrompt from './DatePassedPrompt';
+import { STALE_CITY_NOTE } from './GrantCityPicker';
 import { csrAPI } from '../../services/api';
 import { getAllPages } from '../../services/allPages';
 import '../../styles/csrDesign.css';
@@ -203,7 +204,9 @@ function GrantTrials({ project }) {
       {linked && (
         <p className="ovw-note">
           {project.cities?.length
-            ? `Cities this grant funds: ${project.cities.map((c) => c.cityName).join(', ')}`
+            ? `Cities this grant funds: ${project.cities.map((c) => (
+              (project.staleCityIds || []).includes(c.id) ? `${c.cityName} ${STALE_CITY_NOTE}` : c.cityName
+            )).join(', ')}`
             : 'No cities recorded for this grant.'}
         </p>
       )}

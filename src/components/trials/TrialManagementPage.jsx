@@ -17,6 +17,7 @@ import {
 import TrialCard from './TrialCard';
 import TrialEditModal from './TrialEditModal';
 import TrialDeleteDialog from './TrialDeleteDialog';
+import CsrInUseDialog, { csrInUseDetail } from './CsrInUseDialog';
 import { trialsAPI } from '../../services/api';
 import { SEASONS, SORT_OPTIONS } from './trialConstants';
 import useRefetchOnFocus from '../../hooks/useRefetchOnFocus';
@@ -30,6 +31,9 @@ function TrialManagementPage() {
 
   const [editingTrial, setEditingTrial] = useState(null);
   const [deletingTrial, setDeletingTrial] = useState(null);
+  // A project whose cities CSR still uses: the server's explanation and the trial.
+  const [csrConfirm, setCsrConfirm] = useState(null);
+  const [csrBusy, setCsrBusy] = useState(false);
 
   const [filterType, setFilterType] = useState('');
   const [filterSeason, setFilterSeason] = useState('');
@@ -125,14 +129,31 @@ function TrialManagementPage() {
     }
   };
 
-  const handleConfirmDelete = async (trial) => {
+  const handleConfirmDelete = async (trial, confirmCsr = false) => {
     try {
-      await trialsAPI.delete(trial.id);
+      await trialsAPI.delete(trial.id, { confirmCsr });
       showToast('Project deleted');
       setDeletingTrial(null);
+      setCsrConfirm(null);
       loadTrials();
     } catch (error) {
+      const detail = csrInUseDetail(error);
+      if (detail && !confirmCsr) {
+        setDeletingTrial(null);
+        setCsrConfirm({ detail, trial });
+        return;
+      }
+      setCsrConfirm(null);
       showToast(error.message || 'Failed to delete project', 'error');
+    }
+  };
+
+  const removeAnyway = async () => {
+    setCsrBusy(true);
+    try {
+      await handleConfirmDelete(csrConfirm.trial, true);
+    } finally {
+      setCsrBusy(false);
     }
   };
 
@@ -339,7 +360,14 @@ function TrialManagementPage() {
           open={!!deletingTrial}
           onClose={() => setDeletingTrial(null)}
           trial={deletingTrial}
-          onConfirmDelete={handleConfirmDelete}
+          onConfirmDelete={(trial) => handleConfirmDelete(trial)}
+        />
+
+        <CsrInUseDialog
+          detail={csrConfirm?.detail}
+          busy={csrBusy}
+          onCancel={() => setCsrConfirm(null)}
+          onConfirm={removeAnyway}
         />
 
         {/* Toast */}

@@ -54,6 +54,7 @@ const endsBeforeStart = (f) => f.startDate !== '' && f.endDate !== '' && f.endDa
 // A grant of ₹0 is possible but rarely meant, so it is confirmed rather than
 // refused. An already-saved ₹0 was confirmed once and is not asked again.
 const needsZeroConfirm = (amount, saved) => Number(amount) === 0 && Number(saved) !== 0;
+const NO_CITIES = [];
 
 export default function CSRProjectFormPage() {
   const { id } = useParams();
@@ -162,6 +163,12 @@ export default function CSRProjectFormPage() {
     setCityOptions(null);
   };
   const onCityOptions = useCallback((opts) => setCityOptions(opts), []);
+  // The grant's stored cities are offered back only while the form still names
+  // the project + season they were stored under; changing either clears them.
+  const storedIdentity = Boolean(project)
+    && String(form.projectRefId) === String(project.projectRefId ?? '')
+    && form.season === (project.season || '');
+  const heldCities = storedIdentity && project.cities ? project.cities : NO_CITIES;
   const setStartDate = (e) => {
     const { value } = e.target;
     setForm((f) => ({
@@ -647,6 +654,8 @@ export default function CSRProjectFormPage() {
                 }}
                 onOptions={onCityOptions}
                 error={errors.cityIds}
+                held={heldCities}
+                staleIds={project?.staleCityIds || NO_CITIES}
               />
             )}
           </section>
