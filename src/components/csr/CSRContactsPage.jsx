@@ -1,6 +1,7 @@
 // D-044 (owner, 3 Dec 2026): the contacts list lives in CSR, not Admin. A
-// person is stored once (D-037) and each grant's Contacts tab picks from here,
-// so an edit on this page reaches every grant that names them.
+// person is stored once (D-037) and a grant's IKF representatives are picked
+// from here, so an edit on this page reaches every grant that names them.
+// Client and partner representatives are typed on the grant (owner, 3 Dec).
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Alert } from '@mui/material';
 
@@ -160,9 +161,9 @@ export default function CSRContactsPage() {
         <div>
           <h2>Contacts</h2>
           <p>
-            People CSR grants name as contacts: IKF, funder and partner
-            representatives. Picked on each grant&apos;s Contacts tab. Editing a
-            person here updates every grant.
+            The IKF people picked as IKF representatives on each grant&apos;s
+            Contacts tab. Client and partner representatives are typed on the
+            grant itself. Editing a person here updates every grant.
           </p>
         </div>
         {canWrite && !formOpen && (

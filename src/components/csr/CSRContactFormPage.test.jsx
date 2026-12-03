@@ -50,6 +50,10 @@ const peopleLoaded = () => waitFor(
   () => expect(screen.getByRole('combobox', { name: /person/i })).toBeEnabled(),
 );
 
+const typeName = async (name) => {
+  await userEvent.type(await screen.findByLabelText(/^name/i), name);
+};
+
 const pickPerson = async (name) => {
   const input = screen.getByRole('combobox', { name: /person/i });
   await userEvent.clear(input);
@@ -86,14 +90,16 @@ test('creating without ?project= stops rather than posting an orphan', async () 
 describe('creating a contact', () => {
   beforeEach(() => { mockSearch = new URLSearchParams({ project: '11' }); });
 
-  test('the contact type is the first field, then the person, then the partner', async () => {
+  test('the contact type is the first field, then the person or the partner', async () => {
     render(<CSRContactFormPage />);
     await peopleLoaded();
-    await userEvent.selectOptions(screen.getByLabelText(/contact type/i), 'Vendor');
-    await screen.findByLabelText(/partner organisation/i);
     // Document order — 26 Aug, 08:07: make them select the type at the very
     // start, not at the end.
-    expect(screen.getAllByRole('combobox').map((el) => el.id)).toEqual(['c-type', 'c-person', 'c-partner']);
+    await userEvent.selectOptions(screen.getByLabelText(/contact type/i), 'IKF');
+    expect(screen.getAllByRole('combobox').map((el) => el.id)).toEqual(['c-type', 'c-person']);
+    await userEvent.selectOptions(screen.getByLabelText(/contact type/i), 'Vendor');
+    await screen.findByLabelText(/partner organisation/i);
+    expect(screen.getAllByRole('combobox').map((el) => el.id)).toEqual(['c-type', 'c-partner']);
   });
 
   test('Vendor reads as Partner representative but stores Vendor', async () => {
@@ -124,7 +130,7 @@ describe('creating a contact', () => {
 
     await userEvent.selectOptions(screen.getByLabelText(/contact type/i), 'Vendor');
     await userEvent.selectOptions(await screen.findByLabelText(/partner organisation/i), '4');
-    await pickPerson('Sameer Joshi');
+    await typeName('Sameer Joshi');
     await userEvent.click(screen.getByRole('button', { name: /save/i }));
 
     await waitFor(() => expect(csrAPI.contacts.create).toHaveBeenCalled());
@@ -137,7 +143,7 @@ describe('creating a contact', () => {
     await peopleLoaded();
 
     await userEvent.selectOptions(screen.getByLabelText(/contact type/i), 'Client');
-    await pickPerson('Sameer Joshi');
+    await typeName('Sameer Joshi');
     await userEvent.click(screen.getByRole('button', { name: /save/i }));
 
     await waitFor(() => expect(csrAPI.contacts.create).toHaveBeenCalled());
@@ -201,7 +207,7 @@ describe('creating a contact', () => {
     await userEvent.selectOptions(screen.getByLabelText(/contact type/i), 'Vendor');
     await userEvent.selectOptions(await screen.findByLabelText(/partner organisation/i), '4');
     expect(screen.queryByText(/^Partner type:/)).toBeNull();
-    await pickPerson('Sameer Joshi');
+    await typeName('Sameer Joshi');
     await userEvent.click(screen.getByRole('button', { name: /save/i }));
     await waitFor(() => expect(csrAPI.contacts.create).toHaveBeenCalled());
     expect(csrAPI.contacts.create.mock.calls[0][0].partnerId).toBe(4);
@@ -228,7 +234,7 @@ describe('creating a contact', () => {
 
     await userEvent.selectOptions(screen.getByLabelText(/contact type/i), 'Vendor');
     await userEvent.selectOptions(await screen.findByLabelText(/partner organisation/i), '4');
-    await pickPerson('Sameer Joshi');
+    await typeName('Sameer Joshi');
     await userEvent.click(screen.getByRole('button', { name: /save/i }));
 
     await waitFor(() => expect(csrAPI.contacts.create).toHaveBeenCalled());
@@ -259,7 +265,7 @@ describe('creating a contact', () => {
 
     await userEvent.selectOptions(screen.getByLabelText(/contact type/i), 'Vendor');
     await userEvent.selectOptions(await screen.findByLabelText(/partner organisation/i), '3');
-    await pickPerson('Sameer Joshi');
+    await typeName('Sameer Joshi');
     await userEvent.click(screen.getByRole('button', { name: /save/i }));
 
     expect(await screen.findByText('Not a partner.')).toBeInTheDocument();
@@ -279,34 +285,34 @@ describe('creating a contact', () => {
     render(<CSRContactFormPage />);
     await peopleLoaded();
 
-    await userEvent.selectOptions(screen.getByLabelText(/contact type/i), 'Vendor');
+    await userEvent.selectOptions(screen.getByLabelText(/contact type/i), 'IKF');
     await pickPerson('Sameer Joshi');
     await userEvent.click(screen.getByRole('button', { name: /save/i }));
 
     await waitFor(() => expect(csrAPI.contacts.create).toHaveBeenCalled());
     const payload = csrAPI.contacts.create.mock.calls[0][0];
     expect(payload.personId).toBe(8);
-    expect(payload.contactType).toBe('Vendor');
+    expect(payload.contactType).toBe('IKF');
     expect(payload.projectId).toBe(11);
     expect(mockNavigate).toHaveBeenCalledWith(
       '/csr/11', { state: { saved: 'Contact added.', tab: 1 } },
     );
   });
 
-  test('there are no typed name, designation, email or phone inputs', async () => {
+  test('with no type picked there are no typed name, designation, email or phone inputs', async () => {
     render(<CSRContactFormPage />);
     await peopleLoaded();
     expect(screen.queryByRole('textbox')).toBeNull();
     expect(screen.queryByLabelText(/^name/i)).toBeNull();
     expect(screen.queryByLabelText(/^email/i)).toBeNull();
-    expect(screen.getByText('People are added on CSR > Contacts.')).toBeInTheDocument();
+    expect(screen.getByText('IKF people are added on CSR > Contacts.')).toBeInTheDocument();
   });
 
   test('picking a person shows their details read-only and sends only personId', async () => {
     csrAPI.contacts.create.mockResolvedValue({});
     render(<CSRContactFormPage />);
     await peopleLoaded();
-    await userEvent.selectOptions(screen.getByLabelText(/contact type/i), 'Client');
+    await userEvent.selectOptions(screen.getByLabelText(/contact type/i), 'IKF');
     await pickPerson('Sameer Joshi');
 
     expect(screen.getByLabelText(/^email/i)).toHaveValue('s@example.org');
@@ -317,7 +323,7 @@ describe('creating a contact', () => {
     await userEvent.click(screen.getByRole('button', { name: /save/i }));
     await waitFor(() => expect(csrAPI.contacts.create).toHaveBeenCalled());
     const payload = csrAPI.contacts.create.mock.calls[0][0];
-    expect(payload).toEqual({ personId: 8, contactType: 'Client', partnerId: null, projectId: 11 });
+    expect(payload).toEqual({ personId: 8, contactType: 'IKF', partnerId: null, projectId: 11 });
   });
 
   test('the picker shows designation and email as a hint, and offers only active people', async () => {
@@ -334,7 +340,7 @@ describe('creating a contact', () => {
   test('with no people on the list, the picker says where they are added', async () => {
     csrAPI.people.getAll.mockResolvedValue({ results: [] });
     render(<CSRContactFormPage />);
-    expect(await screen.findByText('No people yet. People are added on CSR > Contacts.'))
+    expect(await screen.findByText('No people yet. IKF people are added on CSR > Contacts.'))
       .toBeInTheDocument();
     expect(screen.getByRole('combobox', { name: /person/i })).toBeDisabled();
   });
@@ -368,7 +374,7 @@ describe('editing a contact', () => {
 
   test('a contact naming a person retired in Admin keeps them, and is saved with them', async () => {
     csrAPI.contacts.getById.mockResolvedValue({
-      ...CONTACT, personId: 9, personActive: false, name: 'Retired Person', email: 'r@example.org',
+      ...CONTACT, contactType: 'IKF', personId: 9, personActive: false, name: 'Retired Person', email: 'r@example.org',
     });
     csrAPI.contacts.update.mockResolvedValue({});
     render(<CSRContactFormPage />);
@@ -444,5 +450,178 @@ describe('editing a contact', () => {
     expect(csrAPI.contacts.create).not.toHaveBeenCalled();
     expect(csrAPI.contacts.update).not.toHaveBeenCalled();
     expect(mockNavigate).toHaveBeenCalledWith('/csr/11', { state: { tab: 1 } });
+  });
+});
+
+// Owner decision: an IKF representative is picked from CSR > Contacts; a client
+// or partner representative is typed on the grant itself and saved without a
+// personId.
+describe('typed client and partner representatives', () => {
+  beforeEach(() => { mockSearch = new URLSearchParams({ project: '11' }); });
+
+  test('a client representative is typed, with no person picker, and saved without personId', async () => {
+    csrAPI.contacts.create.mockResolvedValue({});
+    render(<CSRContactFormPage />);
+    await peopleLoaded();
+    await userEvent.selectOptions(screen.getByLabelText(/contact type/i), 'Client');
+
+    expect(screen.queryByRole('combobox', { name: /person/i })).toBeNull();
+    expect(screen.getByText('Typed for this grant only.')).toBeInTheDocument();
+    for (const label of [/^name/i, /^designation/i, /^email/i, /^phone/i]) {
+      expect(screen.getByLabelText(label)).not.toHaveAttribute('readonly');
+    }
+
+    await userEvent.type(screen.getByLabelText(/^name/i), '  Meera Nair ');
+    await userEvent.type(screen.getByLabelText(/^designation/i), 'Head of CSR');
+    await userEvent.type(screen.getByLabelText(/^email/i), 'meera@funder.org');
+    await userEvent.type(screen.getByLabelText(/^phone/i), '98900');
+    await userEvent.click(screen.getByRole('button', { name: /save/i }));
+
+    await waitFor(() => expect(csrAPI.contacts.create).toHaveBeenCalled());
+    expect(csrAPI.contacts.create.mock.calls[0][0]).toEqual({
+      projectId: 11, contactType: 'Client', name: 'Meera Nair', designation: 'Head of CSR',
+      email: 'meera@funder.org', phone: '98900', partnerId: null,
+    });
+  });
+
+  test('a partner representative is typed and saved with its partner organisation', async () => {
+    csrAPI.contacts.create.mockResolvedValue({});
+    render(<CSRContactFormPage />);
+    await peopleLoaded();
+    await userEvent.selectOptions(screen.getByLabelText(/contact type/i), 'Vendor');
+    await userEvent.selectOptions(await screen.findByLabelText(/partner organisation/i), '4');
+    expect(await screen.findByText('Partner type: Life skill (set on the partner)')).toBeInTheDocument();
+    expect(screen.queryByRole('combobox', { name: /person/i })).toBeNull();
+
+    await userEvent.type(screen.getByLabelText(/^name/i), 'Ravi Kumar');
+    await userEvent.type(screen.getByLabelText(/^phone/i), '9811');
+    await userEvent.click(screen.getByRole('button', { name: /save/i }));
+
+    await waitFor(() => expect(csrAPI.contacts.create).toHaveBeenCalled());
+    expect(csrAPI.contacts.create.mock.calls[0][0]).toEqual({
+      projectId: 11, contactType: 'Vendor', name: 'Ravi Kumar', designation: '',
+      email: '', phone: '9811', partnerId: 4,
+    });
+  });
+
+  test('an IKF representative is still picked from the list and saved by personId', async () => {
+    csrAPI.contacts.create.mockResolvedValue({});
+    render(<CSRContactFormPage />);
+    await peopleLoaded();
+    await userEvent.selectOptions(screen.getByLabelText(/contact type/i), 'IKF');
+    expect(screen.queryByLabelText(/^name/i)).toBeNull();
+    await pickPerson('Aditi Rane');
+    expect(screen.getByLabelText(/^email/i)).toHaveAttribute('readonly');
+    await userEvent.click(screen.getByRole('button', { name: /save/i }));
+
+    await waitFor(() => expect(csrAPI.contacts.create).toHaveBeenCalled());
+    expect(csrAPI.contacts.create.mock.calls[0][0]).toEqual({
+      projectId: 11, contactType: 'IKF', personId: 7, partnerId: null,
+    });
+  });
+
+  test('a typed type will not save without a name', async () => {
+    render(<CSRContactFormPage />);
+    await peopleLoaded();
+    await userEvent.selectOptions(screen.getByLabelText(/contact type/i), 'Client');
+    await userEvent.type(screen.getByLabelText(/^email/i), 'x@example.org');
+    await userEvent.type(screen.getByLabelText(/^name/i), '   ');
+    await userEvent.click(screen.getByRole('button', { name: /save/i }));
+
+    expect(csrAPI.contacts.create).not.toHaveBeenCalled();
+    expect(screen.getByText('Enter the name.')).toBeInTheDocument();
+    expect(screen.getByLabelText(/^name/i)).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.queryByText('Pick a person')).toBeNull();
+  });
+
+  test('switching from an IKF person to a client copies the person into the inputs', async () => {
+    render(<CSRContactFormPage />);
+    await peopleLoaded();
+    await userEvent.selectOptions(screen.getByLabelText(/contact type/i), 'IKF');
+    await pickPerson('Sameer Joshi');
+    await userEvent.selectOptions(screen.getByLabelText(/contact type/i), 'Client');
+
+    expect(screen.getByLabelText(/^name/i)).toHaveValue('Sameer Joshi');
+    expect(screen.getByLabelText(/^designation/i)).toHaveValue('Programme Officer');
+    expect(screen.getByLabelText(/^email/i)).toHaveValue('s@example.org');
+    expect(screen.getByLabelText(/^phone/i)).toHaveValue('9820044556');
+  });
+
+  test('switching back to a picked person never overwrites what was typed, and keeps the person', async () => {
+    render(<CSRContactFormPage />);
+    await peopleLoaded();
+    await userEvent.selectOptions(screen.getByLabelText(/contact type/i), 'Client');
+    await userEvent.type(screen.getByLabelText(/^name/i), 'Meera Nair');
+    await userEvent.selectOptions(screen.getByLabelText(/contact type/i), 'IKF');
+    await pickPerson('Sameer Joshi');
+    await userEvent.selectOptions(screen.getByLabelText(/contact type/i), 'Client');
+    expect(screen.getByLabelText(/^name/i)).toHaveValue('Meera Nair');
+    expect(screen.getByLabelText(/^email/i)).toHaveValue('');
+
+    await userEvent.selectOptions(screen.getByLabelText(/contact type/i), 'IKF');
+    expect(screen.getByRole('combobox', { name: /person/i })).toHaveValue('Sameer Joshi');
+  });
+
+  test('a server refusal on name is shown under the name', async () => {
+    const err = new Error('name: Meera Nair is already a contact of this type on this grant.');
+    err.response = { status: 400, data: { name: ['Meera Nair is already a contact of this type on this grant.'] } };
+    csrAPI.contacts.create.mockRejectedValue(err);
+    render(<CSRContactFormPage />);
+    await peopleLoaded();
+    await userEvent.selectOptions(screen.getByLabelText(/contact type/i), 'Client');
+    await typeName('Meera Nair');
+    await userEvent.click(screen.getByRole('button', { name: /save/i }));
+
+    await waitFor(() => expect(screen.getByLabelText(/^name/i)).toHaveAttribute('aria-invalid', 'true'));
+    expect(screen.getByLabelText(/^name/i)).toHaveAccessibleDescription(
+      'Meera Nair is already a contact of this type on this grant.',
+    );
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(mockNavigate).not.toHaveBeenCalled();
+  });
+});
+
+describe('editing a typed contact', () => {
+  beforeEach(() => { mockParams = { id: '4' }; });
+
+  test('fills the inputs from the contact and saves the typed details by PUT', async () => {
+    csrAPI.contacts.getById.mockResolvedValue({
+      ...CONTACT, personId: null, personOnList: false, contactType: 'Client',
+    });
+    csrAPI.contacts.update.mockResolvedValue({});
+    render(<CSRContactFormPage />);
+
+    expect(await screen.findByLabelText(/^name/i)).toHaveValue('Aditi Rane');
+    expect(screen.getByLabelText(/^designation/i)).toHaveValue('CSR Lead');
+    expect(screen.getByLabelText(/^email/i)).toHaveValue('aditi.rane@example.org');
+    expect(screen.getByLabelText(/^phone/i)).toHaveValue('9820011223');
+    expect(screen.queryByRole('combobox', { name: /person/i })).toBeNull();
+
+    await userEvent.clear(screen.getByLabelText(/^phone/i));
+    await userEvent.type(screen.getByLabelText(/^phone/i), '9000000001');
+    await userEvent.click(screen.getByRole('button', { name: /save/i }));
+
+    await waitFor(() => expect(csrAPI.contacts.update).toHaveBeenCalled());
+    expect(csrAPI.contacts.update.mock.calls[0][0]).toBe('4');
+    expect(csrAPI.contacts.update.mock.calls[0][1]).toEqual({
+      projectId: 11, contactType: 'Client', name: 'Aditi Rane', designation: 'CSR Lead',
+      email: 'aditi.rane@example.org', phone: '9000000001', partnerId: null,
+    });
+  });
+
+  test('switched to IKF, its own typed person is not offered and a list person must be picked', async () => {
+    csrAPI.contacts.getById.mockResolvedValue({
+      ...CONTACT, personId: 77, personOnList: false, contactType: 'Client',
+    });
+    render(<CSRContactFormPage />);
+    await screen.findByLabelText(/^name/i);
+
+    await userEvent.selectOptions(screen.getByLabelText(/contact type/i), 'IKF');
+    await peopleLoaded();
+    expect(screen.getByRole('combobox', { name: /person/i })).toHaveValue('');
+    await userEvent.click(screen.getByRole('button', { name: /save/i }));
+
+    expect(await screen.findByText('Pick a person')).toBeInTheDocument();
+    expect(csrAPI.contacts.update).not.toHaveBeenCalled();
   });
 });

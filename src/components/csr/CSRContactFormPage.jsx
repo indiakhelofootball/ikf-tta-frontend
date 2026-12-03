@@ -1,9 +1,12 @@
 // CSR contact form — a PAGE, not a dialog. Follows the pattern set by
 // CSRProjectFormPage (5666ded), CSRActivityFormPage and CSRReportFormPage.
 //
-// D-037: the person is picked from the CSR contacts list and sent as
-// personId; name, designation, email and phone are the person's, shown
-// read-only, so one edit on CSR > Contacts reaches every grant.
+// An IKF representative (and a legacy contact with no type) is picked from the
+// CSR contacts list and sent as personId (D-037); name, designation, email and
+// phone are the person's, shown read-only, so one edit on CSR > Contacts
+// reaches every grant. A client or partner representative is not on that
+// list: the owner had them typed on the grant itself, so their name,
+// designation, email and phone are inputs here and are sent without personId.
 import React, { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 
@@ -32,7 +35,15 @@ const CONTACT_TYPES = [
 // from partner.
 const PARTNER_TYPE = 'Vendor';
 
-const EMPTY = { personId: '', contactType: '', partnerId: '' };
+const TYPED_TYPES = ['Client', 'Vendor'];
+const isTypedType = (contactType) => TYPED_TYPES.includes(contactType);
+
+const TYPED_FIELDS = ['name', 'designation', 'email', 'phone'];
+
+const EMPTY = {
+  personId: '', contactType: '', partnerId: '',
+  name: '', designation: '', email: '', phone: '',
+};
 
 const rowsOf = (data) => (Array.isArray(data) ? data : data?.results || []);
 
@@ -51,6 +62,7 @@ export default function CSRContactFormPage() {
 
   const [form, setForm] = useState(EMPTY);
   const [error, setError] = useState('');
+  const [nameError, setNameError] = useState('');
   const [contact, setContact] = useState(null);
   // D-037: the person is picked from the CSR contacts list, stored once, so
   // an edit there reaches every grant. null until the list has loaded.
@@ -86,10 +98,20 @@ export default function CSRContactFormPage() {
       .then((data) => {
         if (cancelled) return;
         setContact(data);
+        // A list-type contact's details are its person's; they are left out
+        // of the inputs so that switching it to a typed type copies from
+        // whichever person is picked at that moment.
+        // A person typed for this contact alone is not on CSR > Contacts, so it
+        // is never offered as an IKF pick.
+        const typed = isTypedType(data.contactType);
         setForm({
-          personId: data.personId ?? '',
+          personId: data.personOnList === false ? '' : data.personId ?? '',
           contactType: data.contactType || '',
           partnerId: data.partnerId ?? '',
+          name: typed ? data.name || '' : '',
+          designation: typed ? data.designation || '' : '',
+          email: typed ? data.email || '' : '',
+          phone: typed ? data.phone || '' : '',
         });
         setLoading(false);
       })
@@ -142,7 +164,7 @@ export default function CSRContactFormPage() {
   const personRows = (people || []).filter(
     (p) => p.isActive !== false || String(p.id) === String(contact?.personId),
   );
-  if (contact?.personId && !personRows.some((p) => String(p.id) === String(contact.personId))) {
+  if (contact?.personId && contact.personOnList !== false && !personRows.some((p) => String(p.id) === String(contact.personId))) {
     personRows.push({
       id: contact.personId,
       name: contact.name || `#${contact.personId}`,
@@ -161,6 +183,7 @@ export default function CSRContactFormPage() {
     ? null
     : personRows.find((p) => String(p.id) === String(form.personId)) || null;
   const noPeople = people !== null && personChoices.length === 0;
+  const isTyped = isTypedType(form.contactType);
 
   const pickedPartnerTypes = partnerTypes && form.partnerId !== ''
     ? partnerTypes.get(String(form.partnerId)) || []
@@ -171,14 +194,36 @@ export default function CSRContactFormPage() {
   // Moving off the partner type drops the partner organisation with it, so
   // the operator is never looking at an error about a field the form is no
   // longer showing them.
+  // Moving from a picked person to a typed type copies that person's details
+  // into the inputs, but never over anything already typed. Moving back to a
+  // list type keeps the person that was picked.
   const handleTypeChange = (e) => {
     const contactType = e.target.value;
-    setForm((f) => ({
-      ...f,
-      contactType,
-      partnerId: contactType === PARTNER_TYPE ? f.partnerId : '',
-    }));
+    setForm((f) => {
+      const next = {
+        ...f,
+        contactType,
+        partnerId: contactType === PARTNER_TYPE ? f.partnerId : '',
+      };
+      const person = f.personId === ''
+        ? null
+        : personRows.find((p) => String(p.id) === String(f.personId));
+      if (
+        person
+        && isTypedType(contactType)
+        && !isTypedType(f.contactType)
+        && TYPED_FIELDS.every((k) => f[k].trim() === '')
+      ) {
+        TYPED_FIELDS.forEach((k) => { next[k] = person[k] || ''; });
+      }
+      return next;
+    });
     if (contactType !== PARTNER_TYPE) setPartnerError('');
+  };
+
+  const handleNameChange = (e) => {
+    setNameError('');
+    setField('name')(e);
   };
 
   const handlePersonChange = (personId) => {
@@ -196,9 +241,10 @@ export default function CSRContactFormPage() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (form.personId === '') { setError('Pick a person'); return; }
+    const typed = isTypedType(form.contactType);
+    if (typed && form.name.trim() === '') { setNameError('Enter the name.'); return; }
+    if (!typed && form.personId === '') { setError('Pick a person'); return; }
     const payload = {
-      personId: Number(form.personId),
       contactType: form.contactType,
       // partnerCategoryId is deliberately absent (D-022): a partner's type is
       // the partner's own, and leaving the key out keeps a contact's legacy
@@ -208,12 +254,18 @@ export default function CSRContactFormPage() {
         ? Number(form.partnerId)
         : null,
     };
+    if (typed) {
+      TYPED_FIELDS.forEach((k) => { payload[k] = form[k].trim(); });
+    } else {
+      payload.personId = Number(form.personId);
+    }
     // Sent on edits too: the update is a PUT, and the server requires the grant
     // on every full write, so leaving it out made every edit fail with a 400.
     payload.projectId = projectId;
     setSaving(true);
     setSaveError('');
     setPartnerError('');
+    setNameError('');
     try {
       if (isEdit) await csrAPI.contacts.update(id, payload);
       else await csrAPI.contacts.create(payload);
@@ -222,11 +274,15 @@ export default function CSRContactFormPage() {
       // Stay on the page. Navigating away on a failed save is how typed work
       // gets thrown out — the contact is gone and the person has nothing to
       // retry.
+      // Each field error is kept only where the form is showing that field,
+      // so a refusal is never filed under an input that is not on screen.
       const partnerMsg = fieldError(err?.response?.data, 'partnerId');
-      const personMsg = fieldError(err?.response?.data, 'personId');
+      const personMsg = typed ? '' : fieldError(err?.response?.data, 'personId');
+      const nameMsg = typed ? fieldError(err?.response?.data, 'name') : '';
       setPartnerError(partnerMsg);
       setError(personMsg);
-      if (!partnerMsg && !personMsg) {
+      setNameError(nameMsg);
+      if (!partnerMsg && !personMsg && !nameMsg) {
         setSaveError(err?.message || 'Could not save this contact. Please try again.');
       }
       setSaving(false);
@@ -302,25 +358,27 @@ export default function CSRContactFormPage() {
             </select>
           </div>
 
-          <div className="pform-field">
-            <label htmlFor="c-person">Person <span className="pform-req" aria-hidden="true">*</span></label>
-            <CSRCombobox
-              id="c-person"
-              value={form.personId}
-              options={personChoices}
-              onChange={handlePersonChange}
-              placeholder="Search people by name, designation or email"
-              emptyText="No person matches."
-              disabled={noPeople}
-              aria-invalid={Boolean(error)}
-              aria-describedby="c-person-help"
-            />
-            <p id="c-person-help" className={`pform-help${error ? ' bad' : ''}`}>
-              {error || (noPeople
-                ? 'No people yet. People are added on CSR > Contacts.'
-                : 'People are added on CSR > Contacts.')}
-            </p>
-          </div>
+          {isTyped ? null : (
+            <div className="pform-field">
+              <label htmlFor="c-person">Person <span className="pform-req" aria-hidden="true">*</span></label>
+              <CSRCombobox
+                id="c-person"
+                value={form.personId}
+                options={personChoices}
+                onChange={handlePersonChange}
+                placeholder="Search people by name, designation or email"
+                emptyText="No person matches."
+                disabled={noPeople}
+                aria-invalid={Boolean(error)}
+                aria-describedby="c-person-help"
+              />
+              <p id="c-person-help" className={`pform-help${error ? ' bad' : ''}`}>
+                {error || (noPeople
+                  ? 'No people yet. IKF people are added on CSR > Contacts.'
+                  : 'IKF people are added on CSR > Contacts.')}
+              </p>
+            </div>
+          )}
 
           {/* WHICH partner, asked only once the answer can mean something.
               The partner's type is not asked here: it is the partner's own,
@@ -356,7 +414,42 @@ export default function CSRContactFormPage() {
           )}
         </section>
 
-        {pickedPerson ? (
+        {isTyped ? (
+          <section className="pform-sec pform-sec--detail">
+            <h2 className="pform-legend">Contact details</h2>
+            <p className="pform-sub">Typed for this grant only.</p>
+
+            <div className="pform-field">
+              <label htmlFor="c-name">Name <span className="pform-req" aria-hidden="true">*</span></label>
+              <input
+                id="c-name" type="text" value={form.name} onChange={handleNameChange}
+                aria-invalid={Boolean(nameError)}
+                aria-describedby={nameError ? 'c-name-help' : undefined}
+              />
+              {nameError ? (
+                <p id="c-name-help" className="pform-help bad">{nameError}</p>
+              ) : null}
+            </div>
+
+            <div className="pform-field">
+              <label htmlFor="c-designation">Designation</label>
+              <input id="c-designation" type="text" value={form.designation} onChange={setField('designation')} />
+            </div>
+
+            <div className="pform-row">
+              <div className="pform-field">
+                <label htmlFor="c-email">Email</label>
+                <input id="c-email" type="email" value={form.email} onChange={setField('email')} />
+              </div>
+              <div className="pform-field">
+                <label htmlFor="c-phone">Phone</label>
+                <input id="c-phone" type="tel" value={form.phone} onChange={setField('phone')} />
+              </div>
+            </div>
+          </section>
+        ) : null}
+
+        {!isTyped && pickedPerson ? (
           <section className="pform-sec pform-sec--detail">
             <h2 className="pform-legend">Contact details</h2>
             <p className="pform-sub">
