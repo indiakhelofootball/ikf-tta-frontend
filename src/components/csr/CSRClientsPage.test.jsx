@@ -99,9 +99,10 @@ test('a funder whose grant has no portal link is told where to set one up', asyn
 });
 
 const GRANTS = [
-  { id: 1, name: 'Grassroots', clientName: 'Acme Foundation', financialYear: '2026-27' },
-  { id: 2, name: 'Pilot', clientName: 'Acme Foundation', financialYear: '2025-26' },
-  { id: 3, name: 'Other Corp Grant', clientName: 'Other Corp', financialYear: '2025-26' },
+  { id: 1, name: 'Grassroots', funderId: 11, clientName: 'Acme Foundation', financialYear: '2026-27' },
+  { id: 2, name: 'Pilot', funderId: 11, clientName: 'Acme Foundation', financialYear: '2025-26' },
+  { id: 3, name: 'Other Corp Grant', funderId: 12, clientName: 'Other Corp', financialYear: '2025-26' },
+  { id: 4, name: 'Migrated Grant', funderId: null, clientName: '', financialYear: '2024-25' },
 ];
 
 test('an admin ticks another year for a funder and the row then names it', async () => {
@@ -120,12 +121,57 @@ test('an admin ticks another year for a funder and the row then names it', async
   expect(await screen.findByText('Also sees: Pilot (FY 2025-26)')).toBeInTheDocument();
 });
 
-test('a grant of a different funder is flagged before it can be ticked', async () => {
+test('only grants of the login\'s own funder are offered', async () => {
   csrAPI.projects.getAll.mockResolvedValue(GRANTS);
   render(<CSRClientsPage />);
   fireEvent.click(await screen.findByRole('button', { name: 'Other years' }));
-  expect(screen.getByText(/Different funder: ticking this shows Other Corp's grant/)).toBeInTheDocument();
-  expect(screen.getAllByText(/Different funder/)).toHaveLength(1);
+  expect(screen.getByLabelText(/Acme Foundation — Pilot/)).toBeInTheDocument();
+  expect(screen.queryByLabelText(/Other Corp Grant/)).not.toBeInTheDocument();
+  expect(screen.queryByLabelText(/Migrated Grant/)).not.toBeInTheDocument();
+  expect(screen.getAllByRole('checkbox')).toHaveLength(1);
+  expect(screen.queryByText(/another funder/)).not.toBeInTheDocument();
+});
+
+test('a login whose grant has no funder set is offered no other grant', async () => {
+  csrAPI.projects.getAll.mockResolvedValue(GRANTS);
+  csrAPI.clients.list.mockResolvedValue([{ ...FUNDER, projectId: 4, projectName: 'Migrated Grant' }]);
+  render(<CSRClientsPage />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Other years' }));
+  expect(screen.getByText('There are no other grants of this funder.')).toBeInTheDocument();
+  expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+});
+
+test('another funder\'s grant already linked stays listed, labelled, and can be unticked', async () => {
+  csrAPI.projects.getAll.mockResolvedValue(GRANTS);
+  csrAPI.clients.list.mockResolvedValue([{
+    ...FUNDER, extraProjects: [{ id: 3, name: 'Other Corp Grant', financialYear: '2025-26' }],
+  }]);
+  csrAPI.clients.setYears.mockResolvedValue({ success: true });
+  render(<CSRClientsPage />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Other years' }));
+
+  const foreign = screen.getByLabelText(/Other Corp — Other Corp Grant · FY 2025-26 \(another funder\)/);
+  expect(foreign).toBeChecked();
+  expect(screen.getAllByText(/another funder/)).toHaveLength(1);
+  expect(screen.queryByLabelText(/Migrated Grant/)).not.toBeInTheDocument();
+  fireEvent.click(foreign);
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect(csrAPI.clients.setYears).toHaveBeenCalledWith(7, []));
+});
+
+test('the server\'s reason is shown when it refuses a grant', async () => {
+  const reason = 'Not the same funder: Other Corp Grant is funded by Other Corp (this login is for Acme Foundation).';
+  const err = new Error('Bad request');
+  err.response = { status: 400, data: { success: false, errors: { extraProjectIds: reason } } };
+  csrAPI.clients.setYears.mockRejectedValue(err);
+  csrAPI.projects.getAll.mockResolvedValue(GRANTS);
+  render(<CSRClientsPage />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Other years' }));
+  fireEvent.click(screen.getByLabelText(/Acme Foundation — Pilot/));
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+  expect(await screen.findByText(reason)).toBeInTheDocument();
+  expect(screen.getByRole('dialog', { name: 'Other years' })).toBeInTheDocument();
 });
 
 test('unticking a year sends the smaller list', async () => {
