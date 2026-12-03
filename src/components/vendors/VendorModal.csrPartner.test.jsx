@@ -10,6 +10,7 @@ import '@testing-library/jest-dom';
 import VendorModal from './VendorModal';
 
 jest.mock('../../services/api', () => ({
+  configAPI: { getByCategory: () => Promise.resolve([]) },
   vendorsAPI: { getPanCard: jest.fn() },
 }));
 

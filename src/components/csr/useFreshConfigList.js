@@ -8,7 +8,9 @@ import { configAPI } from '../../services/api';
 
 const toOption = (row) => ({ id: row.id, name: row.value, comment: row.comment || '' });
 
-export default function useFreshConfigList(category) {
+// `active` is for a form that stays mounted while closed (VendorModal): the
+// list is read each time it turns true, so every opening sees the server's list.
+export default function useFreshConfigList(category, active = true) {
   const [state, setState] = useState({ status: 'loading', items: [] });
   // A Retry, or a reply arriving after the form has closed, must not let an
   // older response overwrite a newer one.
@@ -31,9 +33,10 @@ export default function useFreshConfigList(category) {
   }, [category]);
 
   useEffect(() => {
+    if (!active) return undefined;
     load();
     return () => { seq.current += 1; };
-  }, [load]);
+  }, [load, active]);
 
   return { status: state.status, items: state.items, retry: load };
 }

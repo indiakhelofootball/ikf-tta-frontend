@@ -9,7 +9,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom';
 
-import { vendorsAPI } from '../../services/api';
+import { configAPI, vendorsAPI } from '../../services/api';
 import VendorManagementPage from './VendorManagementPage';
 
 jest.mock('../../services/api', () => ({
@@ -56,6 +56,7 @@ beforeEach(() => {
   pending = null;
   global.URL.createObjectURL = jest.fn(() => 'blob:pan-card');
   global.URL.revokeObjectURL = jest.fn();
+  configAPI.getByCategory.mockResolvedValue([]);
   vendorsAPI.getSlim.mockResolvedValue({ vendors: [PDF, FILENAME, NONE, IMAGE], total: 4 });
   vendorsAPI.getAll.mockRejectedValue(new Error('the fat list must not be called'));
   vendorsAPI.getPanCard.mockResolvedValue({ blob: new Blob(['png']), contentType: 'image/png' });

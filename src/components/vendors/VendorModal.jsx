@@ -16,8 +16,9 @@ import {
   FilterList as FilterIcon,
 } from '@mui/icons-material';
 import { vendorsAPI } from '../../services/api';
-import { getVendorTypeNames, getEntityTypeNames, getVendorNames, getBankNamesList, getAccountTypesList } from '../../utils/adminStorage';
+import { getVendorTypeNames, getEntityTypeNames, getVendorNames } from '../../utils/adminStorage';
 import useConfigVersion from '../../hooks/useConfigVersion';
+import useFreshConfigList from '../csr/useFreshConfigList';
 import PanCardImage from './PanCardImage';
 import { getVendorServiceTypes, sameServiceTypes, normaliseVendorName } from './vendorConstants';
 import { getStateFromPinCode, getCitiesForState, INDIAN_STATES } from '../../utils/pinCodeToState';
@@ -79,8 +80,10 @@ function VendorModal({ open, onClose, onSave, vendor, saving, vendors = NO_VENDO
 
   // cfgVersion — the config cache fills in after mount and used to notify nobody.
   const cfgVersion = useConfigVersion();
-  const banks = useMemo(() => getBankNamesList(), [cfgVersion]);
-  const accountTypeOptions = useMemo(() => getAccountTypesList(), [cfgVersion]);
+  const bankList = useFreshConfigList('bank_name', open);
+  const accountTypeList = useFreshConfigList('account_type', open);
+  const banks = useMemo(() => bankList.items.map(item => item.name), [bankList.items]);
+  const accountTypeOptions = useMemo(() => accountTypeList.items.map(item => item.name), [accountTypeList.items]);
 
   useEffect(() => {
     if (open) {
@@ -699,6 +702,8 @@ function VendorModal({ open, onClose, onSave, vendor, saving, vendors = NO_VENDO
               <Autocomplete options={banks} value={formData.bankName || null}
                 onChange={(_, v) => setFormData(prev => ({ ...prev, bankName: v || '' }))}
                 disabled={!formActive}
+                loading={bankList.status === 'loading'}
+                noOptionsText={bankList.status === 'error' ? 'Could not load banks. Close and reopen to retry.' : 'No banks added in Admin yet.'}
                 renderInput={(params) => <TextField {...params} size="small" placeholder="Select bank" sx={inputSx} />}
                 slotProps={{ popper: { sx: { zIndex: 1500 } } }} />
             </Box>
