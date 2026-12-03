@@ -37,7 +37,7 @@ const TRIAL = {
   trialType: 'Regular', tierType: 'Not Any', scheduleType: 'Tentative', status: 'Active',
   assignedCities: [KOTA],
 };
-const DETAIL = 'This city is used in CSR: 1 grant(s) (Vardhman 2026), 0 activity(ies), 2 athlete(s). '
+const DETAIL = 'This city is used in CSR: 1 grant (Vardhman 2026), 0 activities, 2 athletes. '
   + 'Removing it takes it off those records.';
 
 const csrInUse = () => {

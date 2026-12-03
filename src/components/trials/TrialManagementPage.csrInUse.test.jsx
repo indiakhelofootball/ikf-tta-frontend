@@ -30,7 +30,7 @@ const TRIAL = {
   id: 7, trialName: 'Regular Season 6', trialCode: 'TRL-S6-REG-001', season: 'Season 6',
   trialType: 'Regular', status: 'Active', assignedCities: [],
 };
-const DETAIL = 'This city is used in CSR: 1 grant(s) (Vardhman 2026), 0 activity(ies), 0 athlete(s). '
+const DETAIL = 'This city is used in CSR: 1 grant (Vardhman 2026), 0 activities, 0 athletes. '
   + 'Removing it takes it off those records.';
 
 const csrInUse = () => {
