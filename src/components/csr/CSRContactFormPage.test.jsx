@@ -37,7 +37,7 @@ const CONTACT = {
   email: 'aditi.rane@example.org', phone: '9820011223',
 };
 
-// The Admin contacts list (D-037), paginated as the API returns it.
+// The CSR contacts list (D-037, D-044), paginated as the API returns it.
 const PEOPLE = {
   results: [
     { id: 7, name: 'Aditi Rane', designation: 'CSR Lead', email: 'aditi.rane@example.org', phone: '9820011223', isActive: true },
@@ -299,7 +299,7 @@ describe('creating a contact', () => {
     expect(screen.queryByRole('textbox')).toBeNull();
     expect(screen.queryByLabelText(/^name/i)).toBeNull();
     expect(screen.queryByLabelText(/^email/i)).toBeNull();
-    expect(screen.getByText('People are added in Admin > CSR > Contacts, by an admin.')).toBeInTheDocument();
+    expect(screen.getByText('People are added on CSR > Contacts.')).toBeInTheDocument();
   });
 
   test('picking a person shows their details read-only and sends only personId', async () => {
@@ -334,7 +334,7 @@ describe('creating a contact', () => {
   test('with no people on the list, the picker says where they are added', async () => {
     csrAPI.people.getAll.mockResolvedValue({ results: [] });
     render(<CSRContactFormPage />);
-    expect(await screen.findByText('No people yet. People are added in Admin > CSR > Contacts, by an admin.'))
+    expect(await screen.findByText('No people yet. People are added on CSR > Contacts.'))
       .toBeInTheDocument();
     expect(screen.getByRole('combobox', { name: /person/i })).toBeDisabled();
   });

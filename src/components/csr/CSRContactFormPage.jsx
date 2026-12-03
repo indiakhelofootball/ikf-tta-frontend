@@ -1,9 +1,9 @@
 // CSR contact form — a PAGE, not a dialog. Follows the pattern set by
 // CSRProjectFormPage (5666ded), CSRActivityFormPage and CSRReportFormPage.
 //
-// D-037: the person is picked from the Admin contacts list and sent as
+// D-037: the person is picked from the CSR contacts list and sent as
 // personId; name, designation, email and phone are the person's, shown
-// read-only, so one edit in Admin reaches every grant.
+// read-only, so one edit on CSR > Contacts reaches every grant.
 import React, { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 
@@ -52,7 +52,7 @@ export default function CSRContactFormPage() {
   const [form, setForm] = useState(EMPTY);
   const [error, setError] = useState('');
   const [contact, setContact] = useState(null);
-  // D-037: the person is picked from the Admin contacts list, stored once, so
+  // D-037: the person is picked from the CSR contacts list, stored once, so
   // an edit there reaches every grant. null until the list has loaded.
   const [people, setPeople] = useState(null);
   // The same list the activity form's partner picker reads: TTA Admin vendor
@@ -137,7 +137,7 @@ export default function CSRContactFormPage() {
     ? [...partners, { id: contact.partnerId, name: contact.partnerName || `#${contact.partnerId}` }]
     : partners;
 
-  // Active people are offered. A person retired in Admin stays shown for the
+  // Active people are offered. A person retired on CSR > Contacts stays shown for the
   // contact that already names them, so an edit does not silently drop them.
   const personRows = (people || []).filter(
     (p) => p.isActive !== false || String(p.id) === String(contact?.personId),
@@ -317,8 +317,8 @@ export default function CSRContactFormPage() {
             />
             <p id="c-person-help" className={`pform-help${error ? ' bad' : ''}`}>
               {error || (noPeople
-                ? 'No people yet. People are added in Admin > CSR > Contacts, by an admin.'
-                : 'People are added in Admin > CSR > Contacts, by an admin.')}
+                ? 'No people yet. People are added on CSR > Contacts.'
+                : 'People are added on CSR > Contacts.')}
             </p>
           </div>
 
@@ -360,7 +360,7 @@ export default function CSRContactFormPage() {
           <section className="pform-sec pform-sec--detail">
             <h2 className="pform-legend">Contact details</h2>
             <p className="pform-sub">
-              From the Admin contacts list. Changing them there updates every grant.
+              From CSR > Contacts. Changing them there updates every grant.
             </p>
 
             <div className="pform-field">

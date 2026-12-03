@@ -3244,6 +3244,23 @@
   .csrx .twrap .lrow.lgrid--pcontacts:not(.lgrid--3):not(.lgrid--4) > *:nth-child(4){display:block;margin-block:0;padding:0;background:none;border:0;color:var(--muted);font-weight:400}
 }
 
+/* CSR > Contacts (D-044): the people list. Its fourth cell is a phone number,
+   not the identity column, so it does not take the band. Threshold
+   750+80+40 = 870. */
+.csrx .lgrid.lgrid--people{grid-template-columns:minmax(140px,1fr) minmax(110px,.7fr) minmax(180px,1.2fr) 120px 200px}
+.csrx .lrow.lgrid--people{cursor:default}
+.csrx .lrow.lgrid--people:not(.lgrid--3):not(.lgrid--4) > *:nth-child(4){
+  display:block;margin-block:0;padding:0;background:none;border:0;color:var(--soft);font-weight:400;
+}
+.csrx .people-form{margin-bottom:var(--sp-5)}
+@container (max-width:869px){
+  .csrx .twrap .lgrid-head.lgrid--people{display:none}
+  .csrx .twrap .lrow.lgrid--people{display:flex;flex-wrap:wrap;align-items:center;gap:6px 18px}
+  .csrx .twrap .lrow.lgrid--people > *{min-width:0;overflow-wrap:anywhere}
+  .csrx .twrap .lrow.lgrid--people > .t1{order:-1;flex:1 0 100%;white-space:normal}
+  .csrx .twrap .lrow.lgrid--people > *:last-child{margin-left:auto}
+}
+
 .csrx .pt-alert{margin-bottom:var(--sp-4)}
 .csrx .pt-acts{display:flex;align-items:center;gap:var(--sp-2);flex-wrap:wrap}
 .csrx .pt-acts .newbtn{margin-left:0}

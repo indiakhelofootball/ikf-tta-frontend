@@ -21,6 +21,7 @@ import {
   GroupAdd as FundersIcon,
   Palette as BrandingIcon,
   HandshakeOutlined as PartnersIcon,
+  ContactsOutlined as ContactsIcon,
   SwapHoriz as SwitchIcon,
 } from '@mui/icons-material';
 import { Menu, MenuItem, ListItemIcon } from '@mui/material';
@@ -66,6 +67,7 @@ const CSR_ROUTES = [
   { path: '/csr/reports' },
   { path: '/csr/reports/new' },
   { path: '/csr/reports/:id/edit' },
+  { path: '/csr/contacts' },
   { path: '/csr/contacts/new' },
   { path: '/csr/contacts/:id/edit' },
   { path: '/csr/expenses/new' },
@@ -216,6 +218,7 @@ export default function CSRSidebar({ collapsed, onToggle }) {
       {item({ to: '/csr', icon: <CSRIcon fontSize="small" />, label: 'Dashboard', end: true })}
       {canView('csr') && item({ to: '/csr/projects', icon: <ProjectsIcon fontSize="small" />, label: 'Projects', forceActive: onProjectDetail })}
       {canView('csr') && item({ to: '/csr/partners', icon: <PartnersIcon fontSize="small" />, label: 'Partners' })}
+      {canView('csr') && item({ to: '/csr/contacts', icon: <ContactsIcon fontSize="small" />, label: 'Contacts', end: true })}
       {canView('csr') && item({ to: '/csr/reports', icon: <ReportsIcon fontSize="small" />, label: 'Reports' })}
       {(canView('csr_certificate') || canView('csr')) && item({ to: '/csr/utilisation', icon: <UtilisationIcon fontSize="small" />, label: 'Work Utilisation' })}
       {showSetup && <div className="sidebar-divider" role="presentation" />}

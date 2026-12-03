@@ -1286,8 +1286,8 @@ export const csrAPI = /*#__PURE__*/ {
   deliverables: /*#__PURE__*/ csrCrud('/csr/deliverables'),
   expenseTags: /*#__PURE__*/ csrCrud('/csr/expense-tags'),
   contacts: /*#__PURE__*/ csrCrud('/csr/contacts'),
-  // D-037: the people a grant names as contacts, stored once. Admins write it
-  // in Admin > CSR > Contacts; CSR staff only read it to pick.
+  // D-037: the people a grant names as contacts, stored once. D-044: CSR
+  // staff who can edit grants write it on CSR > Contacts; only admins delete.
   people: /*#__PURE__*/ csrCrud('/csr/people'),
   // Funder onboarding — admin-only endpoint (SUPER_ADMIN/ADMIN). Creates the
   // CSR_CLIENT login + project link in one atomic call; role is fixed server-side.

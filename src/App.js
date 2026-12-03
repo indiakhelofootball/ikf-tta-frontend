@@ -33,7 +33,7 @@ import VendorAuditReport from "./components/reports/VendorAuditReport";
 import TrialSpendReport from "./components/reports/TrialSpendReport";
 import TrialsReport from "./components/reports/TrialsReport";
 import CourierManagementPage from "./components/courier/CourierManagementPage";
-import { CSRLogin, CSRDashboard, CSRProjectManagementPage, CSRProjectFormPage, CSRActivityFormPage, CSRReportFormPage, CSRContactFormPage, CSRExpenseTagFormPage, CSRProjectDetailPage, CSRReportsPage, CSRUtilisationPage, CSRPartnersPage, CSRPartnerFormPage, CSRPartnerDetailPage, CSRClientsPage, CSRBrandingPage, CSRAccountPage, CSRNoEditAccess } from "./components/csr";
+import { CSRLogin, CSRDashboard, CSRProjectManagementPage, CSRProjectFormPage, CSRActivityFormPage, CSRReportFormPage, CSRContactFormPage, CSRExpenseTagFormPage, CSRProjectDetailPage, CSRReportsPage, CSRUtilisationPage, CSRPartnersPage, CSRContactsPage, CSRPartnerFormPage, CSRPartnerDetailPage, CSRClientsPage, CSRBrandingPage, CSRAccountPage, CSRNoEditAccess } from "./components/csr";
 import ClientPortalPage from "./components/client/ClientPortalPage";
 import FunderPreviewPage from "./components/client/FunderPreviewPage";
 import ClientLogin from "./components/client/ClientLogin";
@@ -316,6 +316,13 @@ function App() {
           <Route path="/csr/partners/:id" element={
             <GrantedRoute module="csr">
               <CSRPartnerDetailPage />
+            </GrantedRoute>
+          } />
+          {/* D-044: the people grants name as contacts. Read with the csr
+              grant; the page offers add and edit only to those who can write. */}
+          <Route path="/csr/contacts" element={
+            <GrantedRoute module="csr">
+              <CSRContactsPage />
             </GrantedRoute>
           } />
           <Route path="/csr/reports" element={

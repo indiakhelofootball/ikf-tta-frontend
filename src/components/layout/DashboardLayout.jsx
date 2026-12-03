@@ -39,6 +39,7 @@ const pageTitles = {
   "/csr/projects": "Projects",
   "/csr/partners": "Partners",
   "/csr/partners/new": "New Partner",
+  "/csr/contacts": "Contacts",
   "/csr/reports": "Reports",
   "/csr/utilisation": "Work Utilisation",
   "/csr/clients": "Funders",

@@ -10,6 +10,7 @@ export { default as CSRProjectDetailPage } from './CSRProjectDetailPage';
 export { default as CSRReportsPage } from './CSRReportsPage';
 export { default as CSRUtilisationPage } from './CSRUtilisationPage';
 export { default as CSRPartnersPage } from './CSRPartnersPage';
+export { default as CSRContactsPage } from './CSRContactsPage';
 export { default as CSRPartnerFormPage } from './CSRPartnerFormPage';
 export { default as CSRPartnerDetailPage } from './CSRPartnerDetailPage';
 export { default as CSRClientsPage } from './CSRClientsPage';

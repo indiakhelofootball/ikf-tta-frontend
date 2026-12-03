@@ -21,7 +21,6 @@ jest.mock('../../services/api', () => ({
   },
   csrAPI: {
     activityTypes: { getAll: jest.fn(), delete: jest.fn() },
-    people: { getAll: jest.fn() },
   },
 }));
 
@@ -53,7 +52,6 @@ beforeEach(() => {
     return pending[category].promise;
   });
   csrAPI.activityTypes.getAll.mockResolvedValue([]);
-  csrAPI.people.getAll.mockResolvedValue([]);
   localStorage.clear();
   jest.spyOn(console, 'error').mockImplementation(() => {});
 });
@@ -118,26 +116,21 @@ test('a failed load says so with Retry, and Retry reads the list again', async (
   expect(within(panel).queryByText(/Could not load/)).not.toBeInTheDocument();
 });
 
-test('the CSR lists, Activity Types and Contacts load the same way', async () => {
+test('the CSR lists and Activity Types load the same way', async () => {
   const types = deferred();
-  const people = deferred();
   csrAPI.activityTypes.getAll.mockReturnValue(types.promise);
-  csrAPI.people.getAll.mockReturnValue(people.promise);
   render(<AdminPage />);
   fireEvent.click(screen.getByText('CSR'));
 
-  ['Funder Organisations', 'Workshop Names', 'Activity Types', 'Contacts'].forEach((title) => {
+  ['Funder Organisations', 'Workshop Names', 'Activity Types'].forEach((title) => {
     expect(within(panelTitled(title)).getByText('Loading…')).toBeInTheDocument();
   });
   expect(screen.queryByText('No options added yet.')).not.toBeInTheDocument();
-  expect(screen.queryByText('No people added yet.')).not.toBeInTheDocument();
 
   await act(async () => {
     types.reject(new Error('500'));
-    people.resolve([]);
   });
   expect(within(panelTitled('Activity Types')).getByText(/Could not load Activity Types/)).toBeInTheDocument();
-  expect(within(panelTitled('Contacts')).getByText('No people added yet.')).toBeInTheDocument();
 
   csrAPI.activityTypes.getAll.mockResolvedValue([{ id: 3, name: 'Trial' }]);
   fireEvent.click(within(panelTitled('Activity Types')).getByRole('button', { name: 'Retry' }));
