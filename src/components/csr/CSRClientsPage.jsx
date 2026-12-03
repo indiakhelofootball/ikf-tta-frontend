@@ -139,8 +139,9 @@ function ResetPasswordModal({ client, onClose, onSave, saving }) {
 const fyLabel = (fy) => (fy ? `FY ${fy}` : 'No financial year');
 
 // D-025: staff tick each other year a login may open; nothing is inferred from a
-// matching name. A grant of a different funder is flagged, because ticking one
-// shows that funder's programme to this login.
+// matching name. Only grants of the login's own funder are offered, as the
+// server requires. A grant of another funder linked before that rule stays
+// listed, labelled, so it can be seen and unticked.
 function YearsModal({ client, projects, onClose, onSave, saving }) {
   const [picked, setPicked] = useState([]);
 
@@ -148,11 +149,12 @@ function YearsModal({ client, projects, onClose, onSave, saving }) {
     if (client) setPicked((client.extraProjects || []).map((p) => p.id));
   }, [client]);
 
-  const own = (projects || []).find((p) => p.id === client?.projectId);
-  const sameFunder = (p) => (p.clientName || '').trim().toLowerCase()
-    === (own?.clientName || '').trim().toLowerCase();
-  const others = (projects || [])
-    .filter((p) => p.id !== client?.projectId)
+  const all = projects || [];
+  const own = all.find((p) => p.id === client?.projectId);
+  const sameFunder = (p) => own?.funderId != null && p.funderId === own.funderId;
+  const linkedIds = (client?.extraProjects || []).map((p) => p.id);
+  const others = all
+    .filter((p) => p.id !== client?.projectId && (sameFunder(p) || linkedIds.includes(p.id)))
     .sort((a, b) => (sameFunder(b) - sameFunder(a))
       || (b.financialYear || '').localeCompare(a.financialYear || '')
       || a.name.localeCompare(b.name));
@@ -168,7 +170,7 @@ function YearsModal({ client, projects, onClose, onSave, saving }) {
             they should also be able to open from the year switcher on their portal.
           </Typography>
           {others.length === 0 ? (
-            <Typography variant="body2">There are no other grants.</Typography>
+            <Typography variant="body2">There are no other grants of this funder.</Typography>
           ) : others.map((p) => (
             <FormControlLabel
               key={p.id}
@@ -176,9 +178,11 @@ function YearsModal({ client, projects, onClose, onSave, saving }) {
               label={(
                 <span>
                   {p.clientName} — {p.name} · {fyLabel(p.financialYear)}
+                  {!sameFunder(p) && ' (another funder)'}
                   {!sameFunder(p) && (
                     <Typography component="span" variant="body2" color="error" display="block">
-                      Different funder: ticking this shows {p.clientName}'s grant to this login.
+                      Linked before only the same funder&rsquo;s grants were allowed. Once unticked
+                      and saved, it cannot be ticked again.
                     </Typography>
                   )}
                 </span>
