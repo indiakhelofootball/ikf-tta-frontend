@@ -98,12 +98,13 @@ function VendorModal({ open, onClose, onSave, vendor, saving, vendors = NO_VENDO
     }
   }, [vendor, open]);
 
-  const populateForm = (v) => {
+  const populateForm = (v, extraServices = []) => {
     const activeServices = getVendorServiceTypes(v);
+    const addedServices = extraServices.filter(t => t && !activeServices.includes(t));
     setNameLinkId(v.vendorNameId ?? null);
     setFormData({
       vendorName: v.vendorName || '', vendorType: v.vendorType || activeServices[0] || '',
-      serviceTypes: activeServices,
+      serviceTypes: [...activeServices, ...new Set(addedServices)],
       companyType: v.companyType || '', entityName: v.entityName || '',
       partnerCategory: v.partnerCategory || '',
       gstNumber: v.gstNumber || '', panNumber: v.panNumber || '',
@@ -172,6 +173,20 @@ function VendorModal({ open, onClose, onSave, vendor, saving, vendors = NO_VENDO
     return [...new Set([...fromVendors, ...staticCities])].sort();
   }, [vendors, searchServiceType, searchEntityType, searchState]);
 
+  // One PAN is one vendor: a new vendor typed with a PAN already on file is
+  // that vendor stored under another name, so the form offers to open it.
+  const panOwner = useMemo(() => {
+    if (isEdit || selectedVendor) return null;
+    const pan = formData.panNumber.trim().toUpperCase();
+    if (!/^[A-Z]{5}[0-9]{4}[A-Z]$/.test(pan)) return null;
+    return vendors.find(v => (v.panNumber || '').trim().toUpperCase() === pan) || null;
+  }, [isEdit, selectedVendor, formData.panNumber, vendors]);
+
+  const openExistingVendor = (v, extraServices) => {
+    setSelectedVendor(v); setConfirmedVendorName(v.vendorName);
+    populateForm(v, extraServices);
+  };
+
   const resetVendorSelection = () => {
     setSelectedVendor(null); setConfirmedVendorName(''); setNameLinkId(null);
     setFormData(initialFormData); setPanCardImage(null); setPanCardImagePreview(null); setStoredPan(null);
@@ -237,7 +252,7 @@ function VendorModal({ open, onClose, onSave, vendor, saving, vendors = NO_VENDO
   };
 
   const handleSubmit = () => {
-    if (!validate()) return;
+    if (panOwner || !validate()) return;
     const chosenServices = formData.serviceTypes;
     const { serviceTypes: _omit, ...rest } = formData;
     const data = {
@@ -348,8 +363,7 @@ function VendorModal({ open, onClose, onSave, vendor, saving, vendors = NO_VENDO
                       setNameLinkId(value.adminNameId);
                       setPanCardImage(null); setPanCardImagePreview(null); setStoredPan(null);
                     } else {
-                      setSelectedVendor(value); setConfirmedVendorName(value.vendorName);
-                      populateForm(value);
+                      openExistingVendor(value, searchServiceType ? [searchServiceType] : []);
                     }
                   }}
                   isOptionEqualToValue={(opt, val) => {
@@ -586,6 +600,18 @@ function VendorModal({ open, onClose, onSave, vendor, saving, vendors = NO_VENDO
                 value={formData.panNumber} onChange={handleChange('panNumber')}
                 error={!!errors.panNumber} helperText={errors.panNumber} disabled={!formActive}
                 inputProps={{ style: { textTransform: 'uppercase' } }} sx={inputSx} />
+              {panOwner && (
+                <Box sx={{ mt: 1, p: 1.5, bgcolor: '#fffbeb', border: '1px solid #fde68a', borderRadius: 1.5 }}>
+                  <Typography variant="caption" sx={{ display: 'block', color: '#92400e', fontWeight: 600, mb: 1 }}>
+                    {`This PAN belongs to ${panOwner.vendorName}.`}
+                  </Typography>
+                  <Button size="small" variant="outlined"
+                    onClick={() => openExistingVendor(panOwner, formData.serviceTypes)}
+                    sx={{ textTransform: 'none', fontWeight: 600, borderRadius: 1.5, color: '#92400e', borderColor: '#fde68a' }}>
+                    {`Open ${panOwner.vendorName}`}
+                  </Button>
+                </Box>
+              )}
             </Box>
             <Box>
               <Typography variant="caption" sx={lSx}>PAN Card Upload *</Typography>
@@ -755,7 +781,7 @@ function VendorModal({ open, onClose, onSave, vendor, saving, vendors = NO_VENDO
           sx={{ textTransform: 'none', fontWeight: 600, borderColor: '#e2e8f0', color: '#475569', borderRadius: 1.5, px: 3, '&:hover': { borderColor: '#5A6B82', bgcolor: '#f8fafc' } }}>
           Cancel
         </Button>
-        <Button onClick={handleSubmit} variant="contained" disabled={saving || !formActive}
+        <Button onClick={handleSubmit} variant="contained" disabled={saving || !formActive || !!panOwner}
           startIcon={saving ? <CircularProgress size={16} color="inherit" /> : null}
           sx={{ textTransform: 'none', fontWeight: 600, bgcolor: '#FDE68A', borderRadius: 1.5, px: 4, '&:hover': { bgcolor: '#FCD34D' } }}>
           {saving ? 'Saving...' : 'Save'}
