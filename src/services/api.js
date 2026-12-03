@@ -1279,9 +1279,11 @@ export const csrAPI = /*#__PURE__*/ {
       return res.json();
     },
   },
-  // The funder's INBOUND grant contract and its promised outputs. Internal
-  // surface only — there is deliberately no /api/client/ counterpart, so these
-  // must never be reached from anything the funder portal renders.
+  // The funder's INBOUND grant contract and its promised outputs, staff side.
+  // The contract has no /api/client/ counterpart. Its deliverables do: the
+  // funder portal reads /api/client/deliverables/ (title, status, counts, due
+  // date) for every deliverable whose visibleToClient is on. Never call these
+  // two from anything the funder portal renders.
   workOrders: /*#__PURE__*/ csrCrud('/csr/work-orders'),
   deliverables: /*#__PURE__*/ csrCrud('/csr/deliverables'),
   expenseTags: /*#__PURE__*/ csrCrud('/csr/expense-tags'),

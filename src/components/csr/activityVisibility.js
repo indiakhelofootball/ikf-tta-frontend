@@ -4,18 +4,23 @@
 // happened. A record from before the switch existed carries no
 // visibleToClient, which the backend stores as true.
 //
+// showHeldBack is the grant's showHeldBackToFunder. When it is on the server
+// (funder_scope.activity_queryset) sends Cancelled and date-passed Planned
+// activities too, so only the activity's own switch decides.
+//
 // For a saved record "date passed" is the server's needsUpdate flag, never
 // recomputed here. The form has no saved flag yet, so it passes its own.
-export function isShownToFunder(activity) {
+export function isShownToFunder(activity, showHeldBack = false) {
   if (!activity) return false;
   if (activity.visibleToClient === false) return false;
+  if (showHeldBack) return true;
   if (activity.status === 'Cancelled') return false;
   if (activity.status === 'Planned' && activity.needsUpdate === true) return false;
   return true;
 }
 
-export function funderVisibilityLabel(activity) {
-  return isShownToFunder(activity) ? 'Visible to funder' : 'Not visible to funder';
+export function funderVisibilityLabel(activity, showHeldBack = false) {
+  return isShownToFunder(activity, showHeldBack) ? 'Visible to funder' : 'Not visible to funder';
 }
 
 // Today as the yyyy-mm-dd string a date input holds, in the browser's own
@@ -42,13 +47,12 @@ export function defaultStatusFor(startDate, today) {
 }
 
 // The line beside Save on the activity form, read from what is on the form.
-export function activityFormFunderLine(form, today) {
-  const shown = isShownToFunder({
+export function activityFormFunderLine(form, today, showHeldBack = false) {
+  return funderVisibilityLabel({
     visibleToClient: form.visibleToClient,
     status: form.status,
     needsUpdate: isDatePassed(form, today),
-  });
-  return shown ? 'Visible to funder' : 'Not visible to funder';
+  }, showHeldBack);
 }
 
 export function reportFormFunderLine(form) {
