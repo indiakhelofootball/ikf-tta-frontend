@@ -1,4 +1,4 @@
-import { City } from 'country-state-city';
+import { City } from './indiaGeo';
 
 // The bundled `country-state-city` list is the only source the city pickers
 // ever had, and it is old: it carries Cuddapah rather than Kadapa (renamed

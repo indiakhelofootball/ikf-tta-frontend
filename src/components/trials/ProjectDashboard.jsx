@@ -24,7 +24,7 @@ import {
   EmojiEvents as TierIcon,
   StickyNote2 as NotesIcon,
 } from '@mui/icons-material';
-import { State } from 'country-state-city';
+import { State } from '../../utils/indiaGeo';
 
 import { trialsAPI } from '../../services/api';
 import useGrants from '../../auth/useGrants';

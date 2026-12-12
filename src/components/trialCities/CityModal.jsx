@@ -24,7 +24,7 @@ import {
   Save as SaveIcon,
   Lock as LockIcon,
 } from '@mui/icons-material';
-import { State, City } from 'country-state-city';
+import { State, City } from '../../utils/indiaGeo';
 import { generateTrialCityCode } from '../../utils/codeGenerator';
 import { repAPI } from '../../services/api';
 import { buildCityPayload, REGIONS } from './cityPayload';

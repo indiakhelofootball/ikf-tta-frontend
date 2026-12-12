@@ -26,7 +26,7 @@ import {
   Add as AddIcon,
   Edit as EditIcon,
 } from '@mui/icons-material';
-import { State } from 'country-state-city';
+import { State } from '../../utils/indiaGeo';
 import { buildCityOptions, filterCityOptions } from '../../utils/cityOptions';
 import { trialsAPI, repAPI } from '../../services/api';
 import { buildAddModePayload } from './repMergePayload';
