@@ -101,6 +101,7 @@ test('a primary colour too light for text says so; a dark one does not', async (
 });
 
 test('a new branding suggests its link from the grant funder until the link is edited', async () => {
+  csrAPI.branding.getAll.mockResolvedValue([]);
   render(<CSRBrandingPage />);
   await userEvent.click(await screen.findByRole('button', { name: /^new$/i }));
   await userEvent.click(screen.getByRole('combobox', { name: 'Project' }));
@@ -108,6 +109,23 @@ test('a new branding suggests its link from the grant funder until the link is e
   expect(screen.getByLabelText('Funder name')).toHaveValue('DLF Foundation');
   expect(screen.getByLabelText('Slug (URL key)')).toHaveValue('dlf');
   expect(screen.getByText('Invitation link: /client/dlf/login. It locks once the funder signs in.')).toBeInTheDocument();
+});
+
+test('New does not offer a grant that already has branding; editing still shows its own grant', async () => {
+  csrAPI.projects.getAll.mockResolvedValue([
+    { id: 11, name: 'Grassroots Football', clientName: 'DLF Foundation' },
+    { id: 12, name: 'Girls League', clientName: 'Acme Foundation' },
+  ]);
+  render(<CSRBrandingPage />);
+  await userEvent.click(await screen.findByRole('button', { name: /^new$/i }));
+  await userEvent.click(screen.getByRole('combobox', { name: 'Project' }));
+  expect(await screen.findByRole('option', { name: 'Girls League' })).toBeInTheDocument();
+  expect(screen.queryByRole('option', { name: 'Grassroots Football' })).toBeNull();
+  await userEvent.keyboard('{Escape}');
+  await userEvent.click(screen.getByRole('button', { name: /cancel/i }));
+
+  await userEvent.click(await screen.findByRole('button', { name: /edit branding acme foundation/i }));
+  expect(screen.getByRole('combobox', { name: 'Project' })).toHaveTextContent('Grassroots Football');
 });
 
 test('the link cannot be edited once a funder has signed in', async () => {
@@ -141,6 +159,7 @@ test('a refused image saves nothing, says which image and why, and keeps the dia
   const err = new Error('Upload a PNG, JPG or WEBP image.');
   err.response = { status: 400, data: { 'login-image': ['Upload a PNG, JPG or WEBP image.'] } };
   csrAPI.branding.saveWithImages.mockRejectedValue(err);
+  csrAPI.branding.getAll.mockResolvedValue([]);
   render(<CSRBrandingPage />);
   await userEvent.click(await screen.findByRole('button', { name: /^new$/i }));
   await userEvent.click(screen.getByLabelText('Project'));

@@ -186,3 +186,10 @@ test('unticking a year sends the smaller list', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Save' }));
   await waitFor(() => expect(csrAPI.clients.setYears).toHaveBeenCalledWith(7, []));
 });
+
+test('D-048: the reset dialog does not claim open sessions end', async () => {
+  await openReset();
+  expect(screen.getByText('Sets a new password for funder@acme.com. They sign in with this one from now on.'))
+    .toBeInTheDocument();
+  expect(screen.queryByText(/signed out/)).toBeNull();
+});

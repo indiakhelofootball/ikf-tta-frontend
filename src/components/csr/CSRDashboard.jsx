@@ -16,6 +16,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Alert } from '@mui/material';
 import { csrAPI } from '../../services/api';
+import { getAllPages } from '../../services/allPages';
 import useGrants from '../../auth/useGrants';
 import '../../styles/csrDesign.css';
 
@@ -187,14 +188,8 @@ export default function CSRDashboard() {
 
   useEffect(() => {
     let active = true;
-    const rows = (r) => r?.results || r || [];
-    Promise.all([
-      csrAPI.projects.getAll().then(rows).catch(() => []),
-      csrAPI.deliverables.getAll().then(rows).catch(() => []),
-      csrAPI.activities.getAll().then(rows).catch(() => []),
-      csrAPI.reports.getAll().then(rows).catch(() => []),
-    ])
-      .then(([ps]) => {
+    getAllPages(csrAPI.projects.getAll)
+      .then((ps) => {
         if (!active) return undefined;
         setProjects(ps);
         const open = ps.filter((p) => p.status !== 'Closed');
@@ -275,7 +270,7 @@ export default function CSRDashboard() {
 
       {loading ? (
         <div className="loading"><div className="spin" /></div>
-      ) : (
+      ) : !error && (
         <>
           {/* ---- row 1: the lead grant, the three figures, the split ---- */}
           <div className="dash">

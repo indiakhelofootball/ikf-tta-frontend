@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Alert } from '@mui/material';
 
 import { csrAPI } from '../../services/api';
+import { getAllPages } from '../../services/allPages';
 import useGrants from '../../auth/useGrants';
 import { joinPartnerTypes, partnerTypeNames } from './partnerTypes';
 import '../../styles/csrDesign.css';
@@ -21,7 +22,7 @@ export default function CSRPartnersPage() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      setPartners(asList(await csrAPI.partnerRecords.getAll({ limit: 1000 })));
+      setPartners(asList(await getAllPages(csrAPI.partnerRecords.getAll)));
       setError('');
     } catch (e) {
       setError(e.message || 'Could not load partners.');

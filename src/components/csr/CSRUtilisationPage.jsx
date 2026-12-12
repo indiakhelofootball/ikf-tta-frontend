@@ -37,6 +37,7 @@ import { useNavigate } from 'react-router-dom';
 import { Alert } from '@mui/material';
 
 import { csrAPI } from '../../services/api';
+import { getAllPages } from '../../services/allPages';
 import { GRANT_TABS, grantTabState } from './grantTabs';
 import '../../styles/csrDesign.css';
 import useGrants from '../../auth/useGrants';
@@ -58,10 +59,7 @@ const PAGE_SIZE = 5;
 export default function CSRUtilisationPage() {
   const navigate = useNavigate();
   const { canView } = useGrants();
-  // Reading the certificate is unlocked by either grant — MODULE_DEPENDENCIES
-  // maps 'csr' to read access on 'csr_certificate'. Tagging still needs the
-  // stricter grant, and nothing on this page tags.
-  const allowed = canView('csr_certificate') || canView('csr');
+  const allowed = canView('csr');
 
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -80,7 +78,7 @@ export default function CSRUtilisationPage() {
   const load = useCallback(async (silent = false) => {
     if (!silent) setLoading(true);
     try {
-      const projects = asList(await csrAPI.projects.getAll());
+      const projects = asList(await getAllPages(csrAPI.projects.getAll));
       // One certificate request per grant. There is no bulk endpoint, and the
       // per-project one is the only server-authoritative source — so a failure
       // on one grant leaves that row marked unavailable rather than taking the

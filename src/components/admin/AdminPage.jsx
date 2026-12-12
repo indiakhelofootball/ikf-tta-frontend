@@ -27,6 +27,7 @@ import {
   deleteConfigOption,
 } from '../../utils/adminStorage';
 import { configAPI, csrAPI } from '../../services/api';
+import { getAllPages } from '../../services/allPages';
 import ConfirmDialog from '../common/ConfirmDialog';
 
 const fieldSx = {
@@ -66,7 +67,7 @@ const LIST_FETCHERS = {
       id: r.id, name: r.value, comment: r.comment || '',
     }))),
   ])),
-  activityTypes: () => csrAPI.activityTypes.getAll()
+  activityTypes: () => getAllPages(csrAPI.activityTypes.getAll)
     .then((data) => rowsOf(data).map((t) => ({ id: t.id, name: t.name }))),
 };
 

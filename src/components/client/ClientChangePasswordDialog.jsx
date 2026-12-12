@@ -7,6 +7,16 @@ import apiService from '../../services/api';
 
 const EMPTY = { oldPassword: '', newPassword: '', newPassword2: '' };
 
+// api.js names the field ("new_password: ...") ahead of a field error; the
+// funder reads only the server's sentence.
+const serverMessage = (e) => {
+  const message = e?.message || '';
+  const data = e?.response?.data;
+  const key = data && typeof data === 'object' && Object.keys(data).find((k) => Array.isArray(data[k]));
+  const prefix = key ? `${key}: ` : '';
+  return prefix && message.startsWith(prefix) ? message.slice(prefix.length) : message;
+};
+
 // Gives a funder a way to rotate the initial password they were onboarded with —
 // the client portal has no TTA sidebar / Profile page, so this is their only path.
 export default function ClientChangePasswordDialog({ open, onClose }) {
@@ -31,7 +41,7 @@ export default function ClientChangePasswordDialog({ open, onClose }) {
       setDone('Password changed.');
       setForm(EMPTY);
     } catch (e) {
-      setError(e.message || 'Could not change password.');
+      setError(serverMessage(e) || 'Could not change password.');
     } finally {
       setSaving(false);
     }

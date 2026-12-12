@@ -217,13 +217,13 @@ export default function CSRSidebar({ collapsed, onToggle }) {
       footer={<PromoCard user={user} />}
       footerCollapsed={<AccountRow user={user} compact />}
     >
-      {item({ to: '/csr', icon: <CSRIcon fontSize="small" />, label: 'Dashboard', end: true })}
+      {canView('csr') && item({ to: '/csr', icon: <CSRIcon fontSize="small" />, label: 'Dashboard', end: true })}
       {canView('csr') && item({ to: '/csr/projects', icon: <ProjectsIcon fontSize="small" />, label: 'Projects', forceActive: onProjectDetail })}
       {canView('csr') && item({ to: '/csr/partners', icon: <PartnersIcon fontSize="small" />, label: 'Partners' })}
       {canView('csr') && item({ to: '/csr/contacts', icon: <ContactsIcon fontSize="small" />, label: 'Contacts', end: true })}
       {canView('csr') && item({ to: '/csr/programmes', icon: <ProgrammesIcon fontSize="small" />, label: 'Programmes & Workshops' })}
       {canView('csr') && item({ to: '/csr/reports', icon: <ReportsIcon fontSize="small" />, label: 'Reports' })}
-      {(canView('csr_certificate') || canView('csr')) && item({ to: '/csr/utilisation', icon: <UtilisationIcon fontSize="small" />, label: 'Work Utilisation' })}
+      {canView('csr') && item({ to: '/csr/utilisation', icon: <UtilisationIcon fontSize="small" />, label: 'Work Utilisation' })}
       {showSetup && <div className="sidebar-divider" role="presentation" />}
       {showSetup && item({ to: '/csr/clients', icon: <FundersIcon fontSize="small" />, label: 'Funders' })}
       {showSetup && item({ to: '/csr/branding', icon: <BrandingIcon fontSize="small" />, label: 'Branding' })}

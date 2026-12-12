@@ -172,7 +172,7 @@ export const ROLE_PERMISSIONS = {
   // accounts/models.py with no accompanying code, because internal RBAC there
   // is deliberately role-blind — permissions/enforcement.py gates on grant
   // rows, not role names. So a CSR_OPS user's module access arrives entirely
-  // through the csr / csr_certificate grants, and this entry carries no TTA
+  // through the csr grant, and this entry carries no TTA
   // view permissions on purpose.
   //
   // It must exist all the same. AuthContext falls back to ROLE_PERMISSIONS.REP

@@ -56,7 +56,7 @@ test('lists every person from the CSR people API, by name, with details and stat
   expect(screen.getByText('Showing 2 of 2 people')).toBeInTheDocument();
   const names = screen.getAllByText(/^(Asha Rao|Vikram Singh)$/).map((n) => n.textContent);
   expect(names).toEqual(['Asha Rao', 'Vikram Singh']);
-  expect(csrAPI.people.getAll).toHaveBeenCalledWith({ limit: 1000 });
+  expect(csrAPI.people.getAll).toHaveBeenCalledWith({ limit: 1000, page: 1 });
 });
 
 test('search narrows the list by name, designation, email or phone', async () => {

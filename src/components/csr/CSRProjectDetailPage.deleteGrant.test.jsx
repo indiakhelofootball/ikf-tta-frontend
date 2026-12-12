@@ -86,7 +86,7 @@ test('confirming deletes the grant and goes back to the list', async () => {
 });
 
 test('a refusal shows the server detail and stays on the grant', async () => {
-  const detail = 'This grant has 2 tagged TTA payments. Untag them in TTA Payments first.';
+  const detail = "This grant has 2 tagged TTA payments. Untag them on the grant's Utilisation tab first.";
   csrAPI.projects.delete.mockRejectedValue(new Error(detail));
   const dialog = await openPrompt();
   fireEvent.click(within(dialog).getByRole('button', { name: 'Delete grant' }));

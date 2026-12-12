@@ -136,7 +136,7 @@ describe('creating a report', () => {
 
   test('the activity picker is scoped to the grant from the query param', async () => {
     render(<CSRReportFormPage />);
-    await waitFor(() => expect(csrAPI.activities.getAll).toHaveBeenCalledWith({ project: 11 }));
+    await waitFor(() => expect(csrAPI.activities.getAll).toHaveBeenCalledWith({ project: 11, limit: 1000, page: 1 }));
     expect(await screen.findByText('District Trial — Nashik')).toBeInTheDocument();
   });
 });

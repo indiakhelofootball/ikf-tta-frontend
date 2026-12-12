@@ -6,6 +6,7 @@ import {
 } from '@mui/material';
 
 import { csrAPI } from '../../services/api';
+import { getAllPages } from '../../services/allPages';
 import '../../styles/csrDesign.css';
 import ConfirmDialog from '../common/ConfirmDialog';
 
@@ -115,8 +116,7 @@ function ResetPasswordModal({ client, onClose, onSave, saving }) {
       <DialogContent>
         <Stack spacing={2} sx={{ mt: 1 }}>
           <Typography variant="body2" color="text.secondary">
-            Sets a new password for {client?.email}. They are signed out of any open
-            session and sign in again with this one.
+            Sets a new password for {client?.email}. They sign in with this one from now on.
           </Typography>
           <TextField
             label="New Password" value={password} type="text" fullWidth
@@ -259,7 +259,7 @@ function SendDetailsDialog({ details, onClose, notify }) {
 // The Funders page lists every login; a grant's Funder tab passes its id and
 // gets only the logins that sign in to it, plus a read-only line for each login
 // of another grant that has this one ticked as another year.
-export function FunderLogins({ projectId = null }) {
+export function FunderLogins({ projectId = null, onOnboarded }) {
   const scoped = projectId != null;
   const [clients, setClients] = useState([]);
   const [projects, setProjects] = useState([]);
@@ -278,7 +278,7 @@ export function FunderLogins({ projectId = null }) {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const [cs, ps] = await Promise.all([csrAPI.clients.list(), csrAPI.projects.getAll()]);
+      const [cs, ps] = await Promise.all([csrAPI.clients.list(), getAllPages(csrAPI.projects.getAll)]);
       setClients(asList(cs));
       setProjects(asList(ps));
     } catch (e) {
@@ -360,6 +360,7 @@ export function FunderLogins({ projectId = null }) {
         email: payload.email, password: payload.password, portalPath: res?.clientUser?.portalPath || '',
       });
       load();
+      if (onOnboarded) onOnboarded();
     } catch (e) {
       // Surface field errors from the backend when present.
       const fieldErr = e?.response?.data?.errors;

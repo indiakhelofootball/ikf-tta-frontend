@@ -1,5 +1,5 @@
 // Tab positions on the grant page (CSRProjectDetailPage), which reads
-// location.state.tab. Utilisation exists only for a csr_certificate holder and
+// location.state.tab. Utilisation exists only for a csr viewer and
 // Funder only for SUPER_ADMIN/ADMIN; both come last, so the other positions
 // never move.
 export const GRANT_TABS = {

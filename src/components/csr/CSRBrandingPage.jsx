@@ -7,6 +7,7 @@ import {
 } from '@mui/material';
 
 import { csrAPI, brandImageUrl } from '../../services/api';
+import { getAllPages } from '../../services/allPages';
 import '../../styles/csrDesign.css';
 import '../../styles/clientPortal.css';
 import ConfirmDialog from '../common/ConfirmDialog';
@@ -84,7 +85,7 @@ export function BrandingManager({ projectId = null, onSaved }) {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const [b, p] = await Promise.all([csrAPI.branding.getAll(), csrAPI.projects.getAll()]);
+      const [b, p] = await Promise.all([getAllPages(csrAPI.branding.getAll), getAllPages(csrAPI.projects.getAll)]);
       setRows(asList(b));
       setProjects(asList(p));
     } catch (e) {
@@ -385,6 +386,7 @@ export function BrandingManager({ projectId = null, onSaved }) {
               error={!!errors.projectId} helperText={errors.projectId} disabled={!!modal.editing || scoped}
             >
               {(scoped ? projects.filter((p) => p.id === projectId) : projects)
+                .filter((p) => modal.editing || !rows.some((r) => String(r.projectId) === String(p.id)))
                 .map((p) => <MenuItem key={p.id} value={p.id}>{p.name}</MenuItem>)}
             </TextField>
             <TextField

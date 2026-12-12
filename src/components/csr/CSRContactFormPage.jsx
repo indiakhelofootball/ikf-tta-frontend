@@ -11,6 +11,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 
 import { csrAPI } from '../../services/api';
+import { getAllPages } from '../../services/allPages';
 import CSRCombobox from './CSRCombobox';
 import { GRANT_TABS, grantTabState } from './grantTabs';
 import { partnerTypeNames } from './partnerTypes';
@@ -125,7 +126,7 @@ export default function CSRContactFormPage() {
 
   useEffect(() => {
     let cancelled = false;
-    csrAPI.people.getAll({ limit: 1000 })
+    getAllPages(csrAPI.people.getAll)
       .then((data) => { if (!cancelled) setPeople(rowsOf(data)); })
       .catch(() => { if (!cancelled) setPeople([]); });
     return () => { cancelled = true; };
@@ -133,7 +134,7 @@ export default function CSRContactFormPage() {
 
   useEffect(() => {
     let active = true;
-    csrAPI.partners.getAll()
+    getAllPages(csrAPI.partners.getAll)
       .then((data) => { if (active) setPartners(Array.isArray(data) ? data : data?.results || []); })
       .catch(() => { if (active) setPartners([]); });
     return () => { active = false; };
@@ -141,7 +142,7 @@ export default function CSRContactFormPage() {
 
   useEffect(() => {
     let active = true;
-    csrAPI.partnerRecords.getAll({ limit: 1000 })
+    getAllPages(csrAPI.partnerRecords.getAll)
       .then((data) => {
         if (!active) return;
         const rows = Array.isArray(data) ? data : data?.results || [];

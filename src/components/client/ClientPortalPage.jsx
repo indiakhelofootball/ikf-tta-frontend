@@ -461,6 +461,7 @@ export default function ClientPortalPage({ source = funderSource, preview = null
   const mounted = useRef(true);
   const selectedProjectIdRef = useRef(selectedProjectId);
   const fellBackRef = useRef(false);
+  const ownSlugRef = useRef(null);
 
   useEffect(() => {
     selectedProjectIdRef.current = selectedProjectId;
@@ -567,7 +568,11 @@ export default function ClientPortalPage({ source = funderSource, preview = null
     (async () => {
       try {
         source.branding(pid)
-          .then((b) => { if (current()) setBrand(b && b.slug ? b : null); })
+          .then((b) => {
+            // Asked for without a year, this is the login's own grant's branding.
+            if (!pid && b?.slug) ownSlugRef.current = b.slug;
+            if (current()) setBrand(b && b.slug ? b : null);
+          })
           .catch((e) => { if (current() && pid && isRefusedYear(e)) fallBackToOwnGrant(); });
 
         // Initial mount loads projects list
@@ -706,7 +711,7 @@ export default function ClientPortalPage({ source = funderSource, preview = null
         fy,
         projects: prjs.sort((a, b) => (b.startDate || '').localeCompare(a.startDate || '')),
       }))
-      .sort((a, b) => b.fy.localeCompare(a.fy));
+      .sort((a, b) => (a.fy === 'General') - (b.fy === 'General') || b.fy.localeCompare(a.fy));
   }, [allProjects]);
 
   const currentFY = project ? getProjectFY(project) : (fyGroups[0]?.fy || 'General');
@@ -875,7 +880,8 @@ export default function ClientPortalPage({ source = funderSource, preview = null
             <h2 className="csec" id="cp-field">From the field</h2>
             <ul className="citems">
               {recent.map((a) => {
-                const when = (a.startDate || a.endDate) ? formatRange(a.startDate, a.endDate) : formatDate(a.date);
+                // One date alone is one day, as the Activities card draws it.
+                const when = (a.startDate && a.endDate) ? formatRange(a.startDate, a.endDate) : formatDate(activityDate(a));
                 const meta = [a.activityType, activityPlace(a), when].filter(Boolean).join(' · ');
                 return (
                   <li key={a.id} className="citem">
@@ -1680,9 +1686,11 @@ export default function ClientPortalPage({ source = funderSource, preview = null
   // Keeps the funder's door before the session is cleared, then lets the route
   // decide: signed out, /client renders ClientSignedOut, which opens the branded login.
   // No redirect here, so a funder is never sent to the staff /csr/login.
+  // The door is the one signed in through (ClientLogin stores it), else the
+  // login's own grant's; never the year on screen, which may have its own.
   const handleSignOut = () => {
     try {
-      const slug = brand?.slug || localStorage.getItem('tta_client_slug');
+      const slug = localStorage.getItem('tta_client_slug') || ownSlugRef.current;
       if (slug) localStorage.setItem('tta_client_slug', slug);
     } catch {
       // storage blocked: the signed-out page still offers the way back

@@ -6,6 +6,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Alert } from '@mui/material';
 
 import { csrAPI } from '../../services/api';
+import { getAllPages } from '../../services/allPages';
 import useGrants from '../../auth/useGrants';
 import ConfirmDialog from '../common/ConfirmDialog';
 import '../../styles/csrDesign.css';
@@ -55,7 +56,7 @@ export default function CSRContactsPage() {
 
   const load = useCallback(async () => {
     try {
-      setPeople(asList(await csrAPI.people.getAll({ limit: 1000 })));
+      setPeople(asList(await getAllPages(csrAPI.people.getAll)));
       setError('');
     } catch (e) {
       setError(e.message || 'Could not load contacts.');

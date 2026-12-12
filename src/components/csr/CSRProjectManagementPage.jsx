@@ -10,12 +10,13 @@
 //
 // Data/state logic is unchanged. The render is pure markup styled entirely by
 // src/styles/csrDesign.css (scope: .csrx). No MUI sx, no inline styles.
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { Snackbar, Alert } from '@mui/material';
 
 import ConfirmDialog from '../common/ConfirmDialog';
 import { csrAPI } from '../../services/api';
+import { getAllPages } from '../../services/allPages';
 import useGrants from '../../auth/useGrants';
 import useRefetchOnFocus from '../../hooks/useRefetchOnFocus';
 import { certificateFreezeState } from './csrContractRules';
@@ -123,24 +124,29 @@ export default function CSRProjectManagementPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [saved]);
 
+  // Only the newest request may write. Switching to Deleted while the live list
+  // is still loading must not let the late live reply replace the Deleted list.
+  const latestLoad = useRef(0);
   const load = useCallback(async (silent = false) => {
+    const seq = latestLoad.current + 1;
+    latestLoad.current = seq;
     if (!silent) setLoading(true);
     try {
-      const [data, contracts] = await Promise.all([
-        csrAPI.projects.getAll(showDeleted ? { deleted: true } : {}),
-        csrAPI.workOrders.getAll(),
+      const [data, contractList] = await Promise.all([
+        getAllPages(csrAPI.projects.getAll, showDeleted ? { deleted: true } : {}),
+        getAllPages(csrAPI.workOrders.getAll),
       ]);
-      setProjects(Array.isArray(data) ? data : data?.results || []);
-      const contractList = Array.isArray(contracts) ? contracts : contracts?.results || [];
+      if (seq !== latestLoad.current) return;
+      setProjects(data);
       const byProject = {};
       contractList.forEach((c) => {
         if (!(c.projectId in byProject)) byProject[c.projectId] = c;
       });
       setContractsByProject(byProject);
     } catch (e) {
-      notify(e.message || 'Failed to load projects.', 'error');
+      if (seq === latestLoad.current) notify(e.message || 'Failed to load projects.', 'error');
     } finally {
-      if (!silent) setLoading(false);
+      if (seq === latestLoad.current) setLoading(false);
     }
   }, [showDeleted]);
 

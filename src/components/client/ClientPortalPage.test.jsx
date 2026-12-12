@@ -1134,6 +1134,70 @@ test('signing out with no remembered door still does not send a funder to /csr/l
   errors.mockRestore();
 });
 
+// D-11: an earlier year with its own branding must not become the remembered door.
+describe('signing out while viewing an earlier year with its own branding', () => {
+  const OWN = { id: 1, name: 'Project 2026', clientName: 'Acme', startDate: '2026-09-01', financialYear: '2026-27' };
+  const EARLIER = { id: 2, name: 'Project 2025', clientName: 'Acme', startDate: '2025-09-01', financialYear: '2025-26' };
+
+  const signOutOnEarlierYear = async () => {
+    clientAPI.project.mockResolvedValue([OWN, EARLIER]);
+    clientAPI.myBranding.mockImplementation((pid) => Promise.resolve(
+      pid === EARLIER.id ? { slug: 'acme-2025', displayName: 'Acme 2025 CSR' } : { slug: 'acme', displayName: 'Acme CSR' },
+    ));
+    render(<ClientPortalPage />);
+    await screen.findByText('Acme CSR');
+    fireEvent.click(screen.getByRole('button', { name: /2025-26/i }));
+    await screen.findByText('Acme 2025 CSR');
+    fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
+  };
+
+  beforeEach(() => { mockLogout.mockClear(); localStorage.removeItem('tta_client_slug'); });
+  afterAll(() => localStorage.removeItem('tta_client_slug'));
+
+  test('keeps the door the funder signed in through', async () => {
+    localStorage.setItem('tta_client_slug', 'acme-invite');
+    await signOutOnEarlierYear();
+    expect(mockLogout).toHaveBeenCalledTimes(1);
+    expect(localStorage.getItem('tta_client_slug')).toBe('acme-invite');
+  });
+
+  test("with no door remembered, keeps the login's own grant's door", async () => {
+    await signOutOnEarlierYear();
+    expect(mockLogout).toHaveBeenCalledTimes(1);
+    expect(localStorage.getItem('tta_client_slug')).toBe('acme');
+  });
+});
+
+// D-10: a grant with no financial year and no start date is "General".
+test('financial years run newest first, with General after every dated year', async () => {
+  clientAPI.project.mockResolvedValue([
+    { id: 1, name: 'Project 2026', clientName: 'Acme', startDate: '2026-09-01', financialYear: '2026-27' },
+    { id: 2, name: 'Project 2025', clientName: 'Acme', startDate: '2025-09-01', financialYear: '2025-26' },
+    { id: 3, name: 'Undated', clientName: 'Acme', startDate: null, financialYear: '' },
+    { id: 4, name: 'Project 2024', clientName: 'Acme', startDate: '2024-09-01', financialYear: '2024-25' },
+  ]);
+  render(<ClientPortalPage />);
+  const bar = await screen.findByRole('tablist', { name: 'Financial Year' });
+  expect(within(bar).getAllByRole('button').map((b) => b.textContent))
+    .toEqual(['FY 2026-27', 'FY 2025-26', 'FY 2024-25', 'Past Years ▾']);
+  fireEvent.click(within(bar).getByRole('button', { name: 'Past Years ▾' }));
+  expect(await screen.findByRole('menuitem', { name: /^General/ })).toBeInTheDocument();
+});
+
+// _findings_funder_2 item 2: an activity with only a start date was one day on
+// its Activities card but "From <day>" on the Overview.
+test('From the field writes a one-day activity as that day, and a range as a range', async () => {
+  clientAPI.activities.mockResolvedValue([
+    { id: 1, title: 'Jaipur trial', activityType: 'Trial', location: 'Jaipur', startDate: '2026-08-05', status: 'Completed' },
+    { id: 2, title: 'Coach camp', activityType: 'Training', location: 'Pune', startDate: '2026-07-01', endDate: '2026-07-03', status: 'Completed' },
+  ]);
+  render(<ClientPortalPage />);
+  await screen.findByText('From the field');
+  expect(screen.getByText('Trial · Jaipur · 5 Aug 2026')).toBeInTheDocument();
+  expect(screen.getByText('Training · Pune · 1 Jul 2026 – 3 Jul 2026')).toBeInTheDocument();
+  expect(screen.queryByText(/From 5 Aug 2026/)).not.toBeInTheDocument();
+});
+
 test('returning to the tab refreshes the chosen grant itself and keeps the chosen year', async () => {
   const P2026 = { id: 1, name: 'Project 2026', clientName: 'Acme', startDate: '2026-09-01', financialYear: '2026-27' };
   const P2025 = { id: 2, name: 'Project 2025', clientName: 'Acme', startDate: '2025-09-01', financialYear: '2025-26' };

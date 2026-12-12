@@ -375,9 +375,8 @@ class APIService {
         new_password2: newPassword2,
       }),
     });
-    // The server ends every session on a password change, including this one.
-    // Adopt the fresh pair it returns so the current tab stays signed in while
-    // any other device is logged out.
+    // The server revokes every refresh token on a password change, including
+    // this tab's. Adopt the fresh pair it returns so this tab can keep refreshing.
     if (data?.tokens?.access) {
       localStorage.setItem('tta_token', data.tokens.access);
       if (data.tokens.refresh) {
@@ -1307,7 +1306,8 @@ export const csrAPI = /*#__PURE__*/ {
         method: 'PATCH',
         body: JSON.stringify({ isActive }),
       }),
-    // Admin sets a forgotten funder's password; their open sessions end.
+    // Admin sets a forgotten funder's password. Only refresh tokens are revoked:
+    // an open tab keeps working until its access token expires.
     resetPassword: async (id, password) =>
       apiService.request(`/csr/clients/${id}/password/`, {
         method: 'POST',
@@ -1334,9 +1334,13 @@ export const csrAPI = /*#__PURE__*/ {
       `/csr/projects/city-options/?projectRefId=${encodeURIComponent(projectRefId)}&season=${encodeURIComponent(season || '')}`,
     ),
   // Exactly what this grant's funder would get, in one call, for "Preview as
-  // funder": { project, activities, reports, deliverables, certificate, branding }.
-  funderView: async (projectId) =>
-    apiService.request(`/csr/projects/${projectId}/funder-view/`),
+  // funder": { projects, project, activities, reports, deliverables, athletes,
+  // certificate, branding }. yearId opens another grant on the funder's year
+  // list, as the portal's ?project_id= does.
+  funderView: async (projectId, yearId) =>
+    apiService.request(yearId
+      ? `/csr/projects/${projectId}/funder-view/?project_id=${yearId}`
+      : `/csr/projects/${projectId}/funder-view/`),
   // White-label branding — admin-managed CRUD (SUPER_ADMIN/ADMIN).
   branding: {
     ...(/*#__PURE__*/ csrCrud('/csr/branding')),
@@ -1358,7 +1362,10 @@ export const csrAPI = /*#__PURE__*/ {
   // 2026). Read-only on purpose, and deliberately NOT csrCrud — the list is
   // defined in TTA Admin, and CSR only picks from it.
   partners: {
-    getAll: async () => apiService.request('/csr/partners/'),
+    getAll: async (params = {}) => {
+      const qs = new URLSearchParams(params).toString();
+      return apiService.request(`/csr/partners/${qs ? `?${qs}` : ''}`);
+    },
   },
   // D-021: CSR partners are vendor names picked from the TTA Admin master
   // list, plus a partner type and an address. The vendor itself cannot change

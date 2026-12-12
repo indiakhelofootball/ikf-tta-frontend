@@ -19,6 +19,7 @@ import { useNavigate } from 'react-router-dom';
 import { Alert, Button } from '@mui/material';
 
 import { csrAPI } from '../../services/api';
+import { getAllPages } from '../../services/allPages';
 import useGrants from '../../auth/useGrants';
 import useRefetchOnFocus from '../../hooks/useRefetchOnFocus';
 import { DEFAULT_REPORT_SORT, reportDisplayName, reportSortOptions, sortReports } from './reportSort';
@@ -89,9 +90,9 @@ export default function CSRReportsPage() {
       // The report serializer ships projectId and activityId only — neither name
       // is on the row, so both lists are fetched and joined here.
       const [reps, projs, acts] = await Promise.all([
-        csrAPI.reports.getAll(),
-        csrAPI.projects.getAll(),
-        csrAPI.activities.getAll(),
+        getAllPages(csrAPI.reports.getAll),
+        getAllPages(csrAPI.projects.getAll),
+        getAllPages(csrAPI.activities.getAll),
       ]);
       setReports(asList(reps));
       setProjects(asList(projs));

@@ -102,3 +102,19 @@ test('no drift line while the frozen certificate still matches', async () => {
   await openGrant(FROZEN);
   expect(screen.queryByText(DRIFT_LINE)).toBeNull();
 });
+
+test('a Closed grant with no expense tags can still download its frozen certificate', async () => {
+  csrAPI.expenseTags.getAll.mockResolvedValue([]);
+  csrAPI.projects.getById.mockResolvedValue(FROZEN);
+  render(<CSRProjectDetailPage />);
+  await screen.findByText('No expenses tagged yet');
+  expect(screen.getByRole('button', { name: 'Download Frozen Certificate' })).toBeEnabled();
+});
+
+test('unchanged: a live grant with no expense tags cannot generate a certificate', async () => {
+  csrAPI.expenseTags.getAll.mockResolvedValue([]);
+  csrAPI.projects.getById.mockResolvedValue({ ...FROZEN, status: 'Active', certificateFrozenAt: null });
+  render(<CSRProjectDetailPage />);
+  await screen.findByText('No expenses tagged yet');
+  expect(screen.getByRole('button', { name: 'Generate Certificate' })).toBeDisabled();
+});

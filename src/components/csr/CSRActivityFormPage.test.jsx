@@ -186,8 +186,28 @@ describe('creating an activity', () => {
     await userEvent.selectOptions(screen.getByLabelText(/delivered by/i), 'Partner');
     await userEvent.click(screen.getByRole('button', { name: /save/i }));
 
-    expect(await screen.findByText('Name the partner, or set delivery to Self.')).toBeInTheDocument();
+    expect(await screen.findByText('Name the partner that delivered this, or set delivery to Self.')).toBeInTheDocument();
     expect(csrAPI.activities.create).not.toHaveBeenCalled();
+  });
+
+  test('switching to Self after picking a partner clears it, so no partnerId is sent', async () => {
+    csrAPI.partners.getAll.mockResolvedValue([{ id: 3, name: 'A1 Classes' }]);
+    csrAPI.activities.create.mockResolvedValue({});
+    render(<CSRActivityFormPage />);
+    await typesLoaded();
+
+    await userEvent.type(screen.getByLabelText(/title/i), 'Life skills session');
+    await pick(/activity type/i, 'Career Workshop');
+    await userEvent.selectOptions(screen.getByLabelText(/delivered by/i), 'Partner');
+    await pick(/^partner$/i, 'A1 Classes');
+    await userEvent.selectOptions(screen.getByLabelText(/delivered by/i), 'Self');
+    expect(screen.getByLabelText(/^partner$/i)).toHaveValue('');
+    await userEvent.click(screen.getByRole('button', { name: /save/i }));
+
+    await waitFor(() => expect(csrAPI.activities.create).toHaveBeenCalled());
+    const payload = csrAPI.activities.create.mock.calls[0][0];
+    expect(payload.deliveryMode).toBe('Self');
+    expect(payload.partnerId).toBeNull();
   });
 
   test('a server refusal on partnerId is shown under the partner field', async () => {

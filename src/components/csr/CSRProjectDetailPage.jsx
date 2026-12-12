@@ -286,13 +286,8 @@ export default function CSRProjectDetailPage() {
   // Funder logins and branding are admin-only on the server, as on the
   // Funders and Branding pages, so the tab follows the role, not the grant.
   const showFunderTab = isAdminRole;
-  // Seeing the spend and controlling it are different jobs. The CSR manager reads
-  // the utilisation total; only the finance-side csr_certificate holder tags or
-  // untags (05-22: "We will show it in finance, not in CSR" / "if you tag him from
-  // there"). The server mirrors this via MODULE_DEPENDENCIES 'csr': ['csr_certificate'],
-  // which unlocks READ only — writes still demand the csr_certificate edit grant.
-  const canViewCert = canView('csr_certificate') || canView('csr');
-  const canEditCert = canEdit('csr_certificate');
+  // D-045: CSR view reads the utilisation; CSR edit tags, untags and issues.
+  const canViewUtilisation = canView('csr');
 
   const [project, setProject] = useState(null);
   const [activities, setActivities] = useState([]);
@@ -300,6 +295,7 @@ export default function CSRProjectDetailPage() {
   const [reportSort, setReportSort] = useState(DEFAULT_REPORT_SORT);
   const [contacts, setContacts] = useState([]);
   const [expenses, setExpenses] = useState([]);
+  const [expensesFailed, setExpensesFailed] = useState(false);
   const [activityTypes, setActivityTypes] = useState([]);
   const [loading, setLoading] = useState(true);
   // null | 'notFound' | 'failed' -- for the grant itself.
@@ -417,16 +413,17 @@ export default function CSRProjectDetailPage() {
       athletes: aths.status === 'rejected',
     });
     setLoading(false);
-    // Expense tags require the stricter csr_certificate grant — fetch separately
-    // so a csr-only user still sees the rest of the project.
-    if (canViewCert) {
+    // Fetched separately so a failed tag list never takes the grant down with it.
+    if (canViewUtilisation) {
       try {
         setExpenses(await getAllPages(csrAPI.expenseTags.getAll, { project: id }));
+        setExpensesFailed(false);
       } catch {
-        /* ignore — no certificate access */
+        setExpenses([]);
+        setExpensesFailed(true);
       }
     }
-  }, [id, canViewCert]);
+  }, [id, canViewUtilisation]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -495,7 +492,7 @@ export default function CSRProjectDetailPage() {
     const attached = [
       counted(activities, 'activity', 'activities', listFailed.activities),
       counted(reports, 'report', 'reports', listFailed.reports),
-      counted(expenses, 'expense line', 'expense lines', false),
+      counted(expenses, 'expense line', 'expense lines', expensesFailed),
       'its contracts',
       counted(contacts, 'contact', 'contacts', listFailed.contacts),
       counted(athletes, 'athlete', 'athletes', listFailed.athletes),
@@ -895,7 +892,7 @@ export default function CSRProjectDetailPage() {
       )}
 
       <Tabs
-        value={showFunderTab && tab === GRANT_TABS.funder ? tab : Math.min(tab, canViewCert ? 6 : 5)}
+        value={showFunderTab && tab === GRANT_TABS.funder ? tab : Math.min(tab, canViewUtilisation ? 6 : 5)}
         onChange={(e, v) => setTab(v)} variant="scrollable" scrollButtons={false} sx={{ mb: 2 }}>
         <Tab label="Overview" />
         <Tab label={tabCount('Contacts', contacts, listFailed.contacts)} />
@@ -903,7 +900,7 @@ export default function CSRProjectDetailPage() {
         <Tab label={tabCount('Reports', reports, listFailed.reports)} />
         <Tab label="Contracts" />
         <Tab label={tabCount('Athletes', athletes, listFailed.athletes)} />
-        {canViewCert && <Tab label="Utilisation" />}
+        {canViewUtilisation && <Tab label="Utilisation" />}
         {showFunderTab && <Tab label="Funder" value={GRANT_TABS.funder} />}
       </Tabs>
 
@@ -1262,15 +1259,13 @@ export default function CSRProjectDetailPage() {
 
       {tab === GRANT_TABS.funder && showFunderTab && <CSRGrantFunderTab projectId={project.id} />}
 
-      {tab === GRANT_TABS.utilisation && canViewCert && (
+      {tab === GRANT_TABS.utilisation && canViewUtilisation && (
         <Box>
           {/* The certificate type, under the Utilisation heading: «type लिख दो
               इसके नीचे» (26 Aug review, 19:53), resolved on 3 Sep as the type of
               Utilisation Certificate. It lives here and not on the cross-grant
               Work Utilisation ledger because it belongs to one grant, and this
-              is the one screen that is about one grant's certificate. Editing
-              writes the grant, so it follows the `csr` edit grant, not the
-              certificate grant. */}
+              is the one screen that is about one grant's certificate. */}
           <Box sx={{ mb: 2, maxWidth: 420 }}>
             <div className="pform-field">
               <label htmlFor="uc-type">
@@ -1334,7 +1329,8 @@ export default function CSRProjectDetailPage() {
           >
             <Box>
               <Typography variant="body2">
-                Sanctioned: ₹{sanctioned.toLocaleString('en-IN')} · Utilised: ₹{totalTagged.toLocaleString('en-IN')}
+                Sanctioned: ₹{sanctioned.toLocaleString('en-IN')}
+                {!expensesFailed && ` · Utilised: ₹${totalTagged.toLocaleString('en-IN')}`}
               </Typography>
               {freeze.frozen && (
                 <Typography variant="caption" color="text.secondary" component="div">
@@ -1354,19 +1350,21 @@ export default function CSRProjectDetailPage() {
               )}
             </Box>
             <Stack direction="row" spacing={1}>
-              {canEditCert && !grantClosed && (
+              {editable && !grantClosed && (
                 <Button size="small" startIcon={<AddIcon />} onClick={() => navigate(`/csr/expenses/new?project=${id}`)}>
                   Tag Expense
                 </Button>
               )}
               <Button
                 size="small" variant="outlined"
-                onClick={generateCertificate} disabled={expenses.length === 0}
+                onClick={generateCertificate}
+                disabled={expenses.length === 0 && !expensesFailed && !freeze.frozen}
               >
                 {freeze.frozen ? 'Download Frozen Certificate' : 'Generate Certificate'}
               </Button>
             </Stack>
           </Stack>
+          {expensesFailed ? listError('expense tags') : (
           <div className="twrap">
             {/* Four columns, no identity band. A tag has nothing that identifies
                 it apart from the payment it points at, which is already the
@@ -1406,18 +1404,10 @@ export default function CSRProjectDetailPage() {
                     >
                       {onCertificate(x) ? 'Counted' : uncountedReason(x)}
                     </span>
-                    {/* An expense tag is audit-bound: permissions/registry.py
-                        sets can_delete:false on csr_certificate, and the server
-                        refuses DELETE for everyone except SUPER_ADMIN, who
-                        bypasses the permission layer entirely. Rendering this
-                        for canEditCert gave every real operator a button that
-                        only ever returned a 403 — and it looked fine in testing
-                        precisely because the owner tests as super-admin. The
-                        server rule is the correct one; the button was the bug. */}
-                    {isSuper && !grantClosed && (
+                    {editable && !grantClosed && (
                       <button
                         type="button" className="ico r"
-                        title="Remove tag (super-admin only — tags are audit-bound)"
+                        title="Remove tag"
                         aria-label={`Remove tag ${x.paymentLabel || 'Manual'}`}
                         onClick={() => deleteExpense(x)}
                       >
@@ -1438,6 +1428,7 @@ export default function CSRProjectDetailPage() {
               </div>
             )}
           </div>
+          )}
         </Box>
       )}
 

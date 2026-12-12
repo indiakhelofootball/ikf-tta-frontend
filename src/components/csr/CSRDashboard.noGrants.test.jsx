@@ -64,6 +64,17 @@ test('one open grant: the rupee figures are back', async () => {
   expect(container.querySelector('.flow-total').textContent).toMatch(/10,000/);
 });
 
+test('grants past the first page are counted', async () => {
+  csrAPI.projects.getAll.mockImplementation(({ page }) => Promise.resolve(page === 1
+    ? { results: [{ id: 1, name: 'G1', clientName: 'F', sanctionedAmount: '10000', status: 'Active' }], next: '/csr/projects/?page=2' }
+    : { results: [{ id: 2, name: 'G2', clientName: 'F', sanctionedAmount: '5000', status: 'Active' }], next: null }));
+  const { container } = render(<CSRDashboard />);
+  await waitFor(() => expect(container.querySelector('.loading')).toBeNull());
+
+  expect(statValue('Total Sanctioned')).toMatch(/15,000/);
+  expect(csrAPI.projects.getAll).toHaveBeenCalledWith({ limit: 1000, page: 2 });
+});
+
 test('a confirmed ₹0 grant shows ₹0, not "—"', async () => {
   csrAPI.projects.getAll.mockResolvedValue([
     { id: 1, name: 'G', clientName: 'F', sanctionedAmount: '0', status: 'Active' },

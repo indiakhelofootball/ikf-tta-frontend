@@ -13,6 +13,10 @@ import { csrAPI } from '../../services/api';
 import { GRANT_TABS, grantTabState } from './grantTabs';
 import '../../styles/csrDesign.css';
 
+// The server's own 409 wording (csr/serializers.py GRANT_CLOSED_MESSAGE).
+const GRANT_CLOSED_MESSAGE = 'This grant is Closed and its certificate is frozen. '
+  + 'Reopen the grant to change its expenses.';
+
 /** Whether `value` sits inside the grant's stated period. Either bound may be
  *  absent, which means unbounded on that side — the same rule the server
  *  applies in certificate_rules.within_certificate_period. */
@@ -108,8 +112,7 @@ export default function CSRExpenseTagFormPage() {
       // of mode. This screen used to offer a "Link a payment" toggle that
       // fetched the whole payment ledger; it is gone, not just defaulted off —
       // reading the ledger from CSR was itself the leak the client's split
-      // exists to prevent. Tagging a real payment is a FINANCE action, done
-      // from the payment itself via "Tag to CSR".
+      // exists to prevent.
       await csrAPI.expenseTags.create({
         paymentId: null, manualAmount, expenseDate, note: note.trim(), projectId,
       });
@@ -137,6 +140,20 @@ export default function CSRExpenseTagFormPage() {
     );
   }
 
+  if (String(project?.status || '').toLowerCase() === 'closed') {
+    return (
+      <div className="csrx csrx-page">
+        <div className="pform-state pform-state-bad" role="alert">
+          <h2>Expenses cannot be tagged</h2>
+          <p>{GRANT_CLOSED_MESSAGE}</p>
+          <button type="button" className="ghostbtn" onClick={() => leave()}>
+            Back to grant
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="csrx csrx-page">
       <nav className="pform-crumb" aria-label="Breadcrumb">
@@ -148,10 +165,7 @@ export default function CSRExpenseTagFormPage() {
       <form className="pform" onSubmit={handleSubmit} noValidate>
         <section className="pform-sec pform-sec--grant">
           <h2 className="pform-legend">Tag an expense</h2>
-          <p className="pform-sub">
-            This records a typed figure. To tag an actual payment, open the payment and use{' '}
-            <strong>Tag to CSR</strong> — that is done by the finance team, from the payment itself.
-          </p>
+          <p className="pform-sub">This records a typed figure.</p>
 
           <div className="pform-field">
             <label htmlFor="x-amount">Amount (₹) <span className="pform-req" aria-hidden="true">*</span></label>

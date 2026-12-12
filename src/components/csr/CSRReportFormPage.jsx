@@ -129,7 +129,7 @@ export default function CSRReportFormPage() {
   useEffect(() => {
     if (!projectId) { setActivities([]); return undefined; }
     let active = true;
-    csrAPI.activities.getAll({ project: projectId })
+    getAllPages(csrAPI.activities.getAll, { project: projectId })
       .then((data) => { if (active) setActivities(Array.isArray(data) ? data : data?.results || []); })
       .catch(() => { if (active) setActivities([]); });
     return () => { active = false; };

@@ -130,6 +130,65 @@ test('the certificate tab in the preview shows what the funder would see', async
   expect(csrAPI.funderView).toHaveBeenCalledTimes(1);
 });
 
+// D-05: the preview carries the funder's year list, so staff see the same FY
+// switcher and the same "nothing yet opens the earlier year" rule (D-027).
+describe('years in the preview', () => {
+  const OWN = { ...VIEW.project, financialYear: 'FY 2026-27' };
+  const EARLIER = {
+    id: 3, name: 'Pilot 2025', clientName: 'Acme Foundation', status: 'Closed',
+    startDate: '2025-04-01', endDate: '2026-03-31', financialYear: 'FY 2025-26',
+  };
+  const EARLIER_VIEW = {
+    ...VIEW,
+    project: EARLIER,
+    activities: [{ id: 31, title: 'Pilot trial', activityType: 'Trial', location: 'Ludhiana', startDate: '2025-10-02', status: 'Completed' }],
+    reports: [],
+  };
+  const byYear = (ownView) => (id, yearId) => Promise.resolve(
+    yearId === EARLIER.id ? { ...EARLIER_VIEW, projects: [OWN, EARLIER] } : { ...ownView, project: OWN, projects: [OWN, EARLIER] },
+  );
+
+  test('a multi-year preview shows the FY pills and a year switch asks for that year', async () => {
+    csrAPI.funderView.mockImplementation(byYear(VIEW));
+    render(<FunderPreviewPage />);
+    expect(await screen.findByRole('heading', { level: 1, name: 'Grassroots 2026' })).toBeInTheDocument();
+
+    const bar = screen.getByRole('tablist', { name: 'Financial Year' });
+    expect(within(bar).getAllByRole('button').map((b) => b.textContent)).toEqual(['FY 2026-27', 'FY 2025-26']);
+    expect(csrAPI.funderView).toHaveBeenCalledTimes(1);
+    expect(csrAPI.funderView).toHaveBeenCalledWith('5');
+
+    fireEvent.click(within(bar).getByRole('button', { name: 'FY 2025-26' }));
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Pilot 2025' })).toBeInTheDocument();
+    expect(csrAPI.funderView).toHaveBeenCalledWith('5', 3);
+    expect(screen.getByRole('tab', { name: /^Activities \(1 delivered/ })).toBeInTheDocument();
+    Object.values(clientAPI).forEach((fn) => expect(fn).not.toHaveBeenCalled());
+  });
+
+  test('a grant with nothing delivered yet opens the preview on the earlier year', async () => {
+    csrAPI.funderView.mockImplementation(byYear({ ...VIEW, activities: [], deliverables: [], athletes: [] }));
+    render(<FunderPreviewPage />);
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Pilot 2025' })).toBeInTheDocument();
+    expect(csrAPI.funderView).toHaveBeenCalledWith('5', 3);
+    expect(screen.getByRole('button', { name: 'FY 2026-27' })).toBeInTheDocument();
+  });
+
+  test('a single-grant preview makes one call for its own grant and stays there', async () => {
+    csrAPI.funderView.mockResolvedValue({
+      ...VIEW, activities: [], deliverables: [], athletes: [], project: OWN, projects: [OWN],
+    });
+    render(<FunderPreviewPage />);
+    expect(await screen.findByRole('heading', { level: 1, name: 'Grassroots 2026' })).toBeInTheDocument();
+
+    expect(csrAPI.funderView).toHaveBeenCalledTimes(1);
+    expect(csrAPI.funderView).toHaveBeenCalledWith('5');
+    const bar = screen.getByRole('tablist', { name: 'Financial Year' });
+    expect(within(bar).getAllByRole('button').map((b) => b.textContent)).toEqual(['FY 2026-27']);
+  });
+});
+
 test('a failed preview load still shows the banner and its Back button', async () => {
   csrAPI.funderView.mockRejectedValue(Object.assign(new Error('x'), { response: { status: 500, data: {} } }));
   render(<FunderPreviewPage />);

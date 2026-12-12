@@ -146,3 +146,37 @@ test('unchanged: lists that load empty still read as empty, with their counts', 
   expect(screen.getByText('No reports yet')).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
 });
+
+test('a failed expense-tag list says so on Utilisation, never "No expenses tagged yet" or ₹0', async () => {
+  csrAPI.expenseTags.getAll.mockRejectedValueOnce(httpError(500));
+  render(<CSRProjectDetailPage />);
+
+  expect((await screen.findAllByText('BDSA')).length).toBeGreaterThan(0);
+  fireEvent.click(screen.getByRole('tab', { name: 'Utilisation' }));
+  expect(await screen.findByText('Could not load expense tags.')).toBeInTheDocument();
+  expect(screen.queryByText('No expenses tagged yet')).not.toBeInTheDocument();
+  expect(screen.queryByText(/Utilised:/)).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Generate Certificate' })).toBeEnabled();
+
+  csrAPI.expenseTags.getAll.mockResolvedValue([
+    {
+      id: 1, projectId: 42, amount: '500.00', note: 'Kits',
+      countsTowardCertificate: true, withinCertificatePeriod: true,
+    },
+  ]);
+  fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+  expect(await screen.findByText('Kits')).toBeInTheDocument();
+  expect(screen.queryByText('Could not load expense tags.')).not.toBeInTheDocument();
+  expect(screen.getByText(/Utilised: ₹500/)).toBeInTheDocument();
+});
+
+test('unchanged: an expense-tag list that loads empty still reads as empty', async () => {
+  render(<CSRProjectDetailPage />);
+  expect((await screen.findAllByText('BDSA')).length).toBeGreaterThan(0);
+
+  fireEvent.click(screen.getByRole('tab', { name: 'Utilisation' }));
+  expect(await screen.findByText('No expenses tagged yet')).toBeInTheDocument();
+  expect(screen.getByText(/Utilised: ₹0/)).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Generate Certificate' })).toBeDisabled();
+  expect(screen.queryByText('Could not load expense tags.')).not.toBeInTheDocument();
+});

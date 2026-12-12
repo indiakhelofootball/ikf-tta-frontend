@@ -7,19 +7,20 @@
 //
 // Read-only on purpose. This shows who you are and what you can reach; it does
 // not edit the user, because CSR does not own the user record — Admin does.
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 import { useAuth } from '../../auth/AuthContext';
 import useGrants from '../../auth/useGrants';
+import apiService from '../../services/api';
+import { formatFrozenAt } from './csrContractRules';
 import '../../styles/csrDesign.css';
 
 // The modules a CSR person can hold. Named here rather than read from the
 // grant list so the page shows what was NOT granted too — an empty list and a
 // list of denials look identical otherwise.
 const CSR_MODULES = [
-  ['csr', 'CSR', 'Grants, activities, reports and contacts.'],
-  ['csr_certificate', 'Utilisation certificate', 'Tag payments to a grant and issue the certificate.'],
+  ['csr', 'CSR', 'Grants, activities, reports, contacts, expense tags and the utilisation certificate.'],
   ['payments', 'Payments', 'The payment ledger a utilisation figure is drawn from.'],
   ['workorders', 'Work orders', "TTA's work orders with its vendors. A grant's own contract is on its Contracts tab."],
   ['vendors', 'Vendors', "TTA's vendor records. CSR partners are added on CSR's Partners page."],
@@ -38,6 +39,24 @@ export default function CSRAccountPage() {
   const { user, logout } = useAuth();
   const { canView, canEdit } = useGrants();
   const navigate = useNavigate();
+  // The signed-in user kept by AuthContext carries neither field, so the
+  // profile is read when the page opens. undefined = still loading.
+  const [profile, setProfile] = useState(undefined);
+
+  useEffect(() => {
+    let active = true;
+    apiService.getProfile()
+      .then((data) => { if (active) setProfile(data || {}); })
+      .catch(() => { if (active) setProfile(null); });
+    return () => { active = false; };
+  }, []);
+
+  const lastSignIn = profile === undefined
+    ? 'Loading…'
+    : profile === null
+      ? 'Could not load'
+      : formatFrozenAt(profile.last_login) || 'Not recorded';
+  const isActive = profile?.is_active ?? user?.is_active;
 
   const name =
     [user?.first_name, user?.last_name].filter(Boolean).join(' ') || user?.name || user?.email || '—';
@@ -77,13 +96,15 @@ export default function CSRAccountPage() {
                 <div className="fv">{user?.email || '—'}</div>
               </div>
               <div className="fc">
-                <div className="fl">Signed in at</div>
-                <div className="fv">CSR</div>
+                <div className="fl">Last signed in</div>
+                <div className="fv">{lastSignIn}</div>
               </div>
-              <div className="fc">
-                <div className="fl">Status</div>
-                <div className="fv gr">Active</div>
-              </div>
+              {typeof isActive === 'boolean' && (
+                <div className="fc">
+                  <div className="fl">Status</div>
+                  <div className={`fv${isActive ? ' gr' : ''}`}>{isActive ? 'Active' : 'Inactive'}</div>
+                </div>
+              )}
             </div>
 
             <div className="acct-actions">

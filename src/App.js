@@ -274,14 +274,10 @@ function App() {
               <CSRContactFormPage />
             </GrantedRoute>
           } />
-          {/* Tagging is written with the csr_certificate edit grant (the server's
-              rule). The outer CSR view check is the one this route always had:
-              without it the form opens but cannot name the grant. */}
+          {/* D-045: tagging is a CSR edit, like every other CSR form. */}
           <Route path="/csr/expenses/new" element={
-            <GrantedRoute module="csr">
-              <GrantedRoute module="csr_certificate" edit viewModule="csr" denied={<CSRNoEditAccess />}>
-                <CSRExpenseTagFormPage />
-              </GrantedRoute>
+            <GrantedRoute module="csr" edit denied={<CSRNoEditAccess />}>
+              <CSRExpenseTagFormPage />
             </GrantedRoute>
           } />
           {/* Activities and Reports are cross-project destinations, not just
@@ -336,10 +332,6 @@ function App() {
               <CSRReportsPage />
             </GrantedRoute>
           } />
-          {/* Read access follows the same rule as the project tab: the csr
-              grant unlocks READING the utilisation total, while tagging and
-              issuing still demand csr_certificate. MODULE_DEPENDENCIES mirrors
-              this server-side, so the route does not widen anything. */}
           <Route path="/csr/utilisation" element={
             <GrantedRoute module="csr">
               <CSRUtilisationPage />

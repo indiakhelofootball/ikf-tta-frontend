@@ -9,6 +9,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 
 import { csrAPI } from '../../services/api';
+import { getAllPages } from '../../services/allPages';
 import ActivityPhotos from './ActivityPhotos';
 import CSRCombobox from './CSRCombobox';
 import { activityFormFunderLine, defaultStatusFor, localToday } from './activityVisibility';
@@ -153,7 +154,7 @@ export default function CSRActivityFormPage() {
 
   useEffect(() => {
     let active = true;
-    csrAPI.activityTypes.getAll()
+    getAllPages(csrAPI.activityTypes.getAll)
       .then((data) => { if (active) setActivityTypes(Array.isArray(data) ? data : data?.results || []); })
       .catch(() => { if (active) setActivityTypes([]); });
     return () => { active = false; };
@@ -189,7 +190,7 @@ export default function CSRActivityFormPage() {
 
   useEffect(() => {
     let active = true;
-    csrAPI.partners.getAll()
+    getAllPages(csrAPI.partners.getAll)
       .then((data) => {
         if (!active) return;
         setPartners(Array.isArray(data) ? data : data?.results || []);
@@ -227,6 +228,13 @@ export default function CSRActivityFormPage() {
     }));
   };
 
+  // Self means TTA delivered it, so an earlier partner pick must not ride along
+  // on the save; the server accepts Self plus a partner.
+  const handleDeliveryModeChange = (e) => {
+    const deliveryMode = e.target.value;
+    setForm((f) => ({ ...f, deliveryMode, partnerId: deliveryMode === 'Self' ? '' : f.partnerId }));
+  };
+
   const handleStatusChange = (e) => {
     setStatusPicked(true);
     setField('status')(e);
@@ -253,7 +261,7 @@ export default function CSRActivityFormPage() {
     // Mirrors the serializer's rule. Caught here too so the user is told
     // before the round trip, not after it.
     if (form.deliveryMode === 'Partner' && !form.partnerId) {
-      next.partnerId = 'Name the partner, or set delivery to Self.';
+      next.partnerId = 'Name the partner that delivered this, or set delivery to Self.';
     }
     // ISO yyyy-mm-dd strings order the same way the dates do.
     if (form.startDate && form.endDate && form.endDate < form.startDate) {
@@ -635,7 +643,7 @@ export default function CSRActivityFormPage() {
                     <label htmlFor="a-delivery">Delivered By</label>
                     <select
                       id="a-delivery" className="sel" value={form.deliveryMode}
-                      onChange={setField('deliveryMode')} aria-describedby="a-delivery-help"
+                      onChange={handleDeliveryModeChange} aria-describedby="a-delivery-help"
                     >
                       <option value="">—</option>
                       {DELIVERY_MODES.map((m) => (

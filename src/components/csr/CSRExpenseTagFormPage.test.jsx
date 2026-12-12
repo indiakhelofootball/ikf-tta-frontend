@@ -3,7 +3,7 @@
 // which the modal it replaces already respected (it never loaded an existing
 // tag either). Coverage focuses on the ?project= guard, validation, and the
 // one fact that must never regress: paymentId is always null from this
-// surface, because linking a real payment is a finance action done elsewhere.
+// surface, because this form records typed figures only.
 import React from 'react';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -161,6 +161,29 @@ describe('with a grant in the query param', () => {
     await userEvent.click(screen.getByRole('button', { name: /^tag$/i }));
     await waitFor(() => expect(csrAPI.expenseTags.create).toHaveBeenCalled());
     expect(screen.queryByText(/must fall within the grant period/i)).toBeNull();
+  });
+
+  test('a Closed grant refuses up front with the server\'s own message and offers no Tag', async () => {
+    csrAPI.projects.getById.mockResolvedValue({ ...GRANT, status: 'Closed' });
+    render(<CSRExpenseTagFormPage />);
+
+    expect(await screen.findByText(
+      'This grant is Closed and its certificate is frozen. Reopen the grant to change its expenses.',
+    )).toBeInTheDocument();
+    expect(screen.queryByLabelText(/amount/i)).toBeNull();
+    expect(screen.queryByRole('button', { name: /^tag$/i })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Back to grant' }));
+    expect(mockNavigate).toHaveBeenCalledWith('/csr/11', { state: { tab: 6 } });
+    expect(csrAPI.expenseTags.create).not.toHaveBeenCalled();
+  });
+
+  test('unchanged: an Active grant still offers the form', async () => {
+    csrAPI.projects.getById.mockResolvedValue({ ...GRANT, status: 'Active' });
+    render(<CSRExpenseTagFormPage />);
+    await waitFor(() => expect(csrAPI.projects.getById).toHaveBeenCalled());
+    expect(screen.getByLabelText(/amount/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^tag$/i })).toBeInTheDocument();
+    expect(screen.queryByText(/This grant is Closed/)).toBeNull();
   });
 
   test('cancel leaves for the grant without saving', async () => {

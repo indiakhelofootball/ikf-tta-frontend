@@ -62,16 +62,16 @@ test('super admin: the form opens whatever the grants say', () => {
   expect(screen.getByText('the form')).toBeInTheDocument();
 });
 
-describe('expense tags need the certificate edit grant, as the server does', () => {
-  const route = <GrantedRoute module="csr_certificate" edit viewModule="csr" denied={DENIED}>{FORM}</GrantedRoute>;
+describe('viewModule: the edit grant and the view grant can be on different modules', () => {
+  const route = <GrantedRoute module="reports" edit viewModule="csr" denied={DENIED}>{FORM}</GrantedRoute>;
 
-  test('certificate edit: the form opens', () => {
-    as({ csr: { can_view: true, can_edit: false }, csr_certificate: { can_view: true, can_edit: true } });
+  test('edit on the route module: the form opens', () => {
+    as({ csr: { can_view: true, can_edit: false }, reports: { can_view: true, can_edit: true } });
     render(route);
     expect(screen.getByText('the form')).toBeInTheDocument();
   });
 
-  test('CSR edit without the certificate grant: the no-edit page', () => {
+  test('view on viewModule only: the no-edit page', () => {
     as({ csr: { can_view: true, can_edit: true } });
     render(route);
     expect(screen.getByText('can view, not change')).toBeInTheDocument();
