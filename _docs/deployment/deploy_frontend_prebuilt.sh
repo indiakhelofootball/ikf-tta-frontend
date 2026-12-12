@@ -79,11 +79,26 @@ PSCP_T() { timeout 600 "$PSCP" "$@"; }
 # login failed while every status-code check passed. Reads the variable the
 # login call actually uses, so it does not depend on how the build encodes env.
 api_base_of() {
-  local f="$1" v re
-  v=$(grep -oE 'concat\([A-Za-z0-9_$]+,"/auth/login/"\)' "$f" | head -1 | sed -E 's/^concat\(//; s/,.*//')
-  [ -n "$v" ] || { echo "<login call not found>"; return; }
-  re=$(printf '%s' "$v" | sed 's/[$]/\\$/g')
-  grep -oE "(^|[^A-Za-z0-9_\$.])${re}=\"[^\"]*\"" "$f" | sed -E 's/^[^=]*="//; s/"$//' | sort -u
+  # Read only the webpack module that holds the login call, and only its
+  # const/let/var declarations. Since 8c94a12 the bundle is small enough that
+  # the minifier reuses the variable's name elsewhere (e.g. a="REP" as a
+  # parameter default), and a whole-file grep returned those values too.
+  python - "$1" <<'PY'
+import re, sys
+s = open(sys.argv[1], encoding='utf-8').read()
+m = re.search(r'concat\(([A-Za-z0-9_$]+),"/auth/login/"\)', s)
+if not m:
+    sys.exit(print('<login call not found>'))
+var, i = m.group(1), m.start()
+head = re.compile(r'[,{]\d{1,6}\([a-z](?:,[a-z])*\)\{')
+starts = [h.start() for h in head.finditer(s, 0, i)]
+if not starts:
+    sys.exit(print('<module of the login call not found>'))
+nxt = head.search(s, i)
+mod = s[starts[-1]:nxt.start() if nxt else len(s)]
+vals = sorted(set(re.findall(r'(?:const|let|var) ' + re.escape(var) + r'="([^"]*)"', mod)))
+print('\n'.join(vals) if vals else '<no declaration in the login module>')
+PY
 }
 
 if [ "$MODE" != rehearse ]; then
