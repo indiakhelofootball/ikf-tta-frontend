@@ -20,7 +20,6 @@ import {
   ReceiptLong as PRIcon,
 } from '@mui/icons-material';
 import { useNavigate } from 'react-router-dom';
-import ExcelJS from 'exceljs';
 import { reportsAPI } from '../../services/api';
 import { csvBlob } from '../../utils/csv';
 import {
@@ -312,6 +311,7 @@ function PaymentAuditReport() {
     if (rows.length === 0) return;
     const totals = computeTotals(filteredSorted);
 
+    const { default: ExcelJS } = await import('exceljs');
     const wb = new ExcelJS.Workbook();
     const ws = wb.addWorksheet('Payment Audit');
 

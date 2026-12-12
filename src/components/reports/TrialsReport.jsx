@@ -24,7 +24,6 @@ import {
 import { useNavigate } from 'react-router-dom';
 import { reportsAPI } from '../../services/api';
 import { csvBlob } from '../../utils/csv';
-import { exportReportExcel, datedFileName } from '../../utils/reportExcel';
 import { MONTHS } from '../trials/trialConstants';
 import { computeStats } from './trialsReportStats';
 
@@ -346,29 +345,32 @@ function TrialsReport() {
   // that addressOf no longer invents `city, state` for a blank one, an empty
   // cell here means exactly what it says: nobody has entered an address on
   // that assignment. Those blanks are the worklist.
-  const exportExcel = () => exportReportExcel({
-    sheetName: 'Trials',
-    fileName: datedFileName('trials_report'),
-    summary: `Trials — ${filteredRows.length} trial-cities`,
-    columns: [
-      { header: 'Project', width: 26 },
-      'Season',
-      'State',
-      'City',
-      { header: 'Venue', width: 24 },
-      { header: 'Address', width: 44 },
-      { header: 'Date', type: 'date' },
-      { header: 'Map', width: 30 },
-      'Confirmed',
-      { header: 'REP(s)', width: 24 },
-      'Assignment',
-    ],
-    rows: filteredRows.map((r) => [
-      r.projectName, r.season, r.state, r.city, r.location, r.address,
-      r.date || '', r.mapHref, r.confirmed ? 'Yes' : 'No',
-      r.reps.join('; '), r.assigned ? 'Assigned' : 'Unassigned',
-    ]),
-  });
+  const exportExcel = async () => {
+    const { exportReportExcel, datedFileName } = await import('../../utils/reportExcel');
+    return exportReportExcel({
+      sheetName: 'Trials',
+      fileName: datedFileName('trials_report'),
+      summary: `Trials — ${filteredRows.length} trial-cities`,
+      columns: [
+        { header: 'Project', width: 26 },
+        'Season',
+        'State',
+        'City',
+        { header: 'Venue', width: 24 },
+        { header: 'Address', width: 44 },
+        { header: 'Date', type: 'date' },
+        { header: 'Map', width: 30 },
+        'Confirmed',
+        { header: 'REP(s)', width: 24 },
+        'Assignment',
+      ],
+      rows: filteredRows.map((r) => [
+        r.projectName, r.season, r.state, r.city, r.location, r.address,
+        r.date || '', r.mapHref, r.confirmed ? 'Yes' : 'No',
+        r.reps.join('; '), r.assigned ? 'Assigned' : 'Unassigned',
+      ]),
+    });
+  };
 
   const exportCSV = () => {
     const header = ['Project', 'Season', 'State', 'City', 'Venue', 'Address', 'Date', 'Map', 'Confirmed', 'REP(s)', 'Assignment'];

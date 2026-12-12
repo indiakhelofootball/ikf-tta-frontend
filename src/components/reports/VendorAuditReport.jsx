@@ -22,7 +22,6 @@ import {
 import { useNavigate } from 'react-router-dom';
 import { reportsAPI } from '../../services/api';
 import { csvBlob } from '../../utils/csv';
-import { exportReportExcel, datedFileName } from '../../utils/reportExcel';
 import {
   computeVendorFlags, topSeverity, FLAG_COLORS, FLAG_LABELS,
 } from './flagEngine';
@@ -247,37 +246,40 @@ function VendorAuditReport() {
   // (9,999 above 1,25,000) and cannot be summed. Here money is a real number
   // carrying a rupee format, the date is a real date so Excel's date filters
   // work, and the PAN is pinned to text so Excel cannot reinterpret it.
-  const exportExcel = () => exportReportExcel({
-    sheetName: 'Vendor Audit',
-    fileName: datedFileName('vendor_audit'),
-    summary: `Vendor Audit — ${filteredSorted.length} vendors`,
-    columns: [
-      { header: 'Vendor', width: 28 },
-      'Type',
-      'City',
-      { header: 'PAN', type: 'code' },
-      { header: 'WOs', type: 'integer' },
-      { header: 'PRs', type: 'integer' },
-      { header: 'Committed', type: 'money' },
-      { header: 'Paid (Gross)', type: 'money' },
-      { header: 'Pending', type: 'money' },
-      { header: 'TDS', type: 'money' },
-      { header: 'Bounces', type: 'integer' },
-      { header: 'Last Payment', type: 'date' },
-      { header: 'Issues', width: 40 },
-    ],
-    rows: filteredSorted.map((r) => [
-      r.vendor.vendorName || '',
-      r.vendor.vendorType || '',
-      r.vendor.city || '',
-      r.vendor.panNumber || '',
-      r.woCount, r.prCount,
-      r.committed, r.paidGross, r.pending, r.tdsTotal,
-      r.bounces,
-      r.lastPaymentDate || '',
-      (r.issues || []).join('; '),
-    ]),
-  });
+  const exportExcel = async () => {
+    const { exportReportExcel, datedFileName } = await import('../../utils/reportExcel');
+    return exportReportExcel({
+      sheetName: 'Vendor Audit',
+      fileName: datedFileName('vendor_audit'),
+      summary: `Vendor Audit — ${filteredSorted.length} vendors`,
+      columns: [
+        { header: 'Vendor', width: 28 },
+        'Type',
+        'City',
+        { header: 'PAN', type: 'code' },
+        { header: 'WOs', type: 'integer' },
+        { header: 'PRs', type: 'integer' },
+        { header: 'Committed', type: 'money' },
+        { header: 'Paid (Gross)', type: 'money' },
+        { header: 'Pending', type: 'money' },
+        { header: 'TDS', type: 'money' },
+        { header: 'Bounces', type: 'integer' },
+        { header: 'Last Payment', type: 'date' },
+        { header: 'Issues', width: 40 },
+      ],
+      rows: filteredSorted.map((r) => [
+        r.vendor.vendorName || '',
+        r.vendor.vendorType || '',
+        r.vendor.city || '',
+        r.vendor.panNumber || '',
+        r.woCount, r.prCount,
+        r.committed, r.paidGross, r.pending, r.tdsTotal,
+        r.bounces,
+        r.lastPaymentDate || '',
+        (r.issues || []).join('; '),
+      ]),
+    });
+  };
 
   const exportCSV = () => {
     const header = ['Vendor', 'Type', 'City', 'PAN', 'WOs', 'PRs', 'Committed', 'Paid (Gross)', 'Pending', 'TDS', 'Bounces', 'Last Payment', 'Issues'];

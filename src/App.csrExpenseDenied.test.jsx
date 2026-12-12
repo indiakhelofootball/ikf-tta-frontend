@@ -57,6 +57,7 @@ jest.mock('./components/csr', () => ({
 }));
 jest.mock('./components/client/ClientPortalPage', () => ({ __esModule: true, default: () => null }));
 jest.mock('./components/client/FunderPreviewPage', () => ({ __esModule: true, default: () => null }));
+jest.mock('./components/csr/CSRLogin', () => ({ __esModule: true, default: () => null }));
 jest.mock('./components/client/ClientLogin', () => ({ __esModule: true, default: () => null }));
 jest.mock('./components/permissions/PermissionsManagementPage', () => ({ __esModule: true, default: () => null }));
 jest.mock('./components/permissions/RequestAccessPage', () => ({ __esModule: true, default: () => null }));
@@ -73,10 +74,10 @@ const signIn = (grants) => {
   };
 };
 
-test('a CSR editor gets the form without csr_certificate', () => {
+test('a CSR editor gets the form without csr_certificate', async () => {
   signIn({ csr: { can_view: true, can_edit: true } });
   render(<App />);
-  expect(screen.getByText('expense form')).toBeInTheDocument();
+  expect(await screen.findByText('expense form')).toBeInTheDocument();
   expect(screen.queryByRole('alert')).toBeNull();
 });
 

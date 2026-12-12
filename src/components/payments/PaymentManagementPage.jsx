@@ -24,8 +24,6 @@ import {
   History as HistoryIcon,
   Download as DownloadIcon,
 } from '@mui/icons-material';
-import jsPDF from 'jspdf';
-import autoTable from 'jspdf-autotable';
 
 import PaymentRequestModal from './PaymentRequestModal';
 import PaymentDetailDialog from './PaymentDetailDialog';
@@ -118,7 +116,11 @@ async function downloadBankFormat(records, bank) {
 }
 
 /* ── PDF receipt for past batches ── */
-function downloadBatchPDF(batch) {
+async function downloadBatchPDF(batch) {
+  const [{ default: jsPDF }, { default: autoTable }] = await Promise.all([
+    import('jspdf'),
+    import('jspdf-autotable'),
+  ]);
   const doc = new jsPDF('landscape', 'mm', 'a4');
   const pageW = doc.internal.pageSize.getWidth();
 
@@ -675,7 +677,9 @@ function PaymentManagementPage() {
                             <IconButton size="small"
                               onClick={(e) => {
                                 e.stopPropagation();
-                                downloadBatchPDF(batch);
+                                downloadBatchPDF(batch).catch((err) => {
+                                  showToast(err?.message || 'Failed to generate the PDF', 'error');
+                                });
                               }}
                               sx={{ color: '#dc2626', border: '1px solid #fecaca', borderRadius: '8px',
                                 '&:hover': { bgcolor: '#fef2f2', borderColor: '#dc2626' } }}>

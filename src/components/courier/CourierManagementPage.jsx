@@ -20,7 +20,6 @@ import {
   WhatsApp as WhatsAppIcon,
   Phone as PhoneIcon,
 } from '@mui/icons-material';
-import { downloadSlipPdf } from './courierSlipPdf';
 import { slipAddressWarning } from './courierSlipText';
 import { repAPI, courierAPI } from '../../services/api';
 import { getCourierItems } from '../../utils/adminStorage';
@@ -406,6 +405,13 @@ export default function CourierManagementPage() {
     // screen saying so.
     const ref = findRepLogoRefForShipment(reps, s);
     const logoData = ref ? await repAPI.getLogoDataUrl(ref.id, ref.updatedAt) : null;
+    let downloadSlipPdf;
+    try {
+      ({ downloadSlipPdf } = await import('./courierSlipPdf'));
+    } catch {
+      setError('Failed to download the slip PDF.');
+      return;
+    }
     const result = await downloadSlipPdf(s, logoData);
     setSlipWarning(slipAddressWarning(result));
   }

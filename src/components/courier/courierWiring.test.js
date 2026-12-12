@@ -154,7 +154,7 @@ describe('#9b — GrantedRoute shows a loading state instead of a blank screen',
 
 describe('the slip download reports an address that would not fit', () => {
   test('the page builds the slip through courierSlipPdf, not its own copy', () => {
-    expect(wires(courierSrc, "import { downloadSlipPdf } from './courierSlipPdf';")).toBe(true);
+    expect(wires(courierSrc, "({ downloadSlipPdf } = await import('./courierSlipPdf'));")).toBe(true);
     expect(wires(courierSrc, 'await downloadSlipPdf(s, logoData)')).toBe(true);
     // The old inline builder must be gone, or two slip layouts can drift apart.
     expect(courierSrc.includes('newjsPDF(')).toBe(false);

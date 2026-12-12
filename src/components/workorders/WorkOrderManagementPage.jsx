@@ -16,8 +16,6 @@ import {
   ExpandMore as ExpandMoreIcon,
   ExpandLess as ExpandLessIcon,
 } from '@mui/icons-material';
-import jsPDF from 'jspdf';
-import autoTable from 'jspdf-autotable';
 
 import WorkOrderCard from './WorkOrderCard';
 import WorkOrderModal from './WorkOrderModal';
@@ -146,7 +144,16 @@ function WorkOrderManagementPage() {
     [filteredWorkOrders]
   );
 
-  const downloadWOPdf = (wo) => {
+  const downloadWOPdf = async (wo) => {
+    let jsPDF;
+    let autoTable;
+    try {
+      ({ default: jsPDF } = await import('jspdf'));
+      ({ default: autoTable } = await import('jspdf-autotable'));
+    } catch {
+      showToast('Failed to download work order PDF. Please try again.', 'error');
+      return;
+    }
     const doc = new jsPDF();
     const fmtINR = (n) =>
       new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2 }).format(parseFloat(n) || 0);

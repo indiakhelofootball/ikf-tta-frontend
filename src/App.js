@@ -1,4 +1,5 @@
 // src/App.js - WITH ERROR BOUNDARIES
+import { useEffect } from "react";
 import { Routes, Route, Navigate } from "react-router-dom";
 import { ErrorBoundary } from 'react-error-boundary';
 import { useAuth } from "./auth/AuthContext";
@@ -16,37 +17,68 @@ import Unauthorized from "./components/Unauthorized";
 import DashboardLayout from "./components/layout/DashboardLayout";
 import CSRSidebar from "./components/layout/CSRSidebar";
 import CSRThemeProvider from "./components/csr/CSRThemeProvider";
-import DashboardHome from "./components/dashboard/DashboardHome";
-import REPManagementPage from "./components/rep/REPManagementPage";
-import { TrialManagementPage, TrialWizard, ProjectDashboard } from "./components/trials";
-// TrialCitiesPage removed — city management merged into trial creation/edit flows
-import { VendorManagementPage } from "./components/vendors";
-import { PaymentManagementPage } from "./components/payments";
-import { WorkOrderManagementPage } from "./components/workorders";
-import { BankManagementPage } from "./components/bank";
-import { ProfilePage } from "./components/profile";
-import AdminPage from "./components/admin/AdminPage";
-import SocialMediaReport from "./components/reports/SocialMediaReport";
-import ReportsHub from "./components/reports/ReportsHub";
-import PaymentAuditReport from "./components/reports/PaymentAuditReport";
-import VendorAuditReport from "./components/reports/VendorAuditReport";
-import TrialSpendReport from "./components/reports/TrialSpendReport";
-import TrialsReport from "./components/reports/TrialsReport";
-import CourierManagementPage from "./components/courier/CourierManagementPage";
-import { CSRLogin, CSRDashboard, CSRProjectManagementPage, CSRProjectFormPage, CSRActivityFormPage, CSRReportFormPage, CSRContactFormPage, CSRExpenseTagFormPage, CSRProjectDetailPage, CSRReportsPage, CSRUtilisationPage, CSRPartnersPage, CSRContactsPage, CSRPartnerFormPage, CSRPartnerDetailPage, CSRProgrammesPage, CSRClientsPage, CSRBrandingPage, CSRAccountPage, CSRNoEditAccess } from "./components/csr";
-import ClientPortalPage from "./components/client/ClientPortalPage";
-import FunderPreviewPage from "./components/client/FunderPreviewPage";
+import CSRLogin from "./components/csr/CSRLogin";
+import CSRNoEditAccess from "./components/csr/CSRNoEditAccess";
 import ClientLogin from "./components/client/ClientLogin";
+import { lazyPage, prefetchPages } from "./lazyPage";
 import FunderRoute from "./auth/FunderRoute";
-import PermissionsManagementPage from "./components/permissions/PermissionsManagementPage";
-import RequestAccessPage from "./components/permissions/RequestAccessPage";
 
 // Import error handling components
 import ErrorFallback from "./components/error/ErrorFallback";
 import { logError } from "./utils/errorLogger";
 
+// Every screen behind a sign-in loads the first time it is opened, so the
+// login pages need only this first file. prefetchPages fetches the rest in the
+// background once someone is signed in.
+const DashboardHome = lazyPage(() => import("./components/dashboard/DashboardHome"));
+const REPManagementPage = lazyPage(() => import("./components/rep/REPManagementPage"));
+const TrialManagementPage = lazyPage(() => import("./components/trials"), "TrialManagementPage");
+const TrialWizard = lazyPage(() => import("./components/trials"), "TrialWizard");
+const ProjectDashboard = lazyPage(() => import("./components/trials"), "ProjectDashboard");
+const VendorManagementPage = lazyPage(() => import("./components/vendors"), "VendorManagementPage");
+const PaymentManagementPage = lazyPage(() => import("./components/payments"), "PaymentManagementPage");
+const WorkOrderManagementPage = lazyPage(() => import("./components/workorders"), "WorkOrderManagementPage");
+const BankManagementPage = lazyPage(() => import("./components/bank"), "BankManagementPage");
+const ProfilePage = lazyPage(() => import("./components/profile"), "ProfilePage");
+const AdminPage = lazyPage(() => import("./components/admin/AdminPage"));
+const SocialMediaReport = lazyPage(() => import("./components/reports/SocialMediaReport"));
+const ReportsHub = lazyPage(() => import("./components/reports/ReportsHub"));
+const PaymentAuditReport = lazyPage(() => import("./components/reports/PaymentAuditReport"));
+const VendorAuditReport = lazyPage(() => import("./components/reports/VendorAuditReport"));
+const TrialSpendReport = lazyPage(() => import("./components/reports/TrialSpendReport"));
+const TrialsReport = lazyPage(() => import("./components/reports/TrialsReport"));
+const CourierManagementPage = lazyPage(() => import("./components/courier/CourierManagementPage"));
+const csrPage = (name) => lazyPage(() => import("./components/csr"), name);
+const CSRDashboard = csrPage("CSRDashboard");
+const CSRProjectManagementPage = csrPage("CSRProjectManagementPage");
+const CSRProjectFormPage = csrPage("CSRProjectFormPage");
+const CSRActivityFormPage = csrPage("CSRActivityFormPage");
+const CSRReportFormPage = csrPage("CSRReportFormPage");
+const CSRContactFormPage = csrPage("CSRContactFormPage");
+const CSRExpenseTagFormPage = csrPage("CSRExpenseTagFormPage");
+const CSRProjectDetailPage = csrPage("CSRProjectDetailPage");
+const CSRReportsPage = csrPage("CSRReportsPage");
+const CSRUtilisationPage = csrPage("CSRUtilisationPage");
+const CSRPartnersPage = csrPage("CSRPartnersPage");
+const CSRContactsPage = csrPage("CSRContactsPage");
+const CSRPartnerFormPage = csrPage("CSRPartnerFormPage");
+const CSRPartnerDetailPage = csrPage("CSRPartnerDetailPage");
+const CSRProgrammesPage = csrPage("CSRProgrammesPage");
+const CSRClientsPage = csrPage("CSRClientsPage");
+const CSRBrandingPage = csrPage("CSRBrandingPage");
+const CSRAccountPage = csrPage("CSRAccountPage");
+const ClientPortalPage = lazyPage(() => import("./components/client/ClientPortalPage"));
+const FunderPreviewPage = lazyPage(() => import("./components/client/FunderPreviewPage"));
+const PermissionsManagementPage = lazyPage(() => import("./components/permissions/PermissionsManagementPage"));
+const RequestAccessPage = lazyPage(() => import("./components/permissions/RequestAccessPage"));
+
 function App() {
   const { loading, isAuthenticated, user } = useAuth();
+
+  useEffect(() => {
+    if (isAuthenticated && user?.role !== ROLES.CSR_CLIENT) return prefetchPages();
+    return undefined;
+  }, [isAuthenticated, user?.role]);
 
   // Error handler function
   const handleError = (error, errorInfo) => {

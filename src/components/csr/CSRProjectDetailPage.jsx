@@ -27,7 +27,6 @@ import { csrAPI } from '../../services/api';
 import { getAllPages } from '../../services/allPages';
 import '../../styles/csrDesign.css';
 import useGrants from '../../auth/useGrants';
-import { downloadCertificatePdf } from '../../utils/certificatePdf';
 import { GRANT_TABS } from './grantTabs';
 import { activityLocation } from './activityLocation';
 import { joinPartnerTypes } from './partnerTypes';
@@ -753,11 +752,13 @@ export default function CSRProjectDetailPage() {
   // variant is what unlocks the Source column and the out-of-period note.
   const generateCertificate = async () => {
     let cert;
+    let downloadCertificatePdf;
     try {
       // Clicking Generate straight after typing a certificate type blurs the
       // box and starts its save; wait for it so the PDF carries the new type.
       if (typeSaveRef.current) await typeSaveRef.current;
       cert = await csrAPI.utilisationCertificate(id);
+      ({ downloadCertificatePdf } = await import('../../utils/certificatePdf'));
     } catch (e) {
       notify(e.message || 'Could not generate certificate.', 'error');
       return;
