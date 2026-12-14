@@ -14,7 +14,6 @@ const CATEGORY_MAP = {
   bankNames: 'bank_name',
   accountTypes: 'account_type',
   courierItems: 'courier_item',
-  partnerCategories: 'partner_category',
   trainingProgrammes: 'training_programme',
   funderOrganisations: 'csr_funder',
 };
@@ -30,7 +29,6 @@ const _cache = {
   bankNames: null,
   accountTypes: null,
   courierItems: null,
-  partnerCategories: null,
   trainingProgrammes: null,
   funderOrganisations: null,
 };
@@ -49,7 +47,6 @@ const _status = {
   bankNames: 'idle',
   accountTypes: 'idle',
   courierItems: 'idle',
-  partnerCategories: 'idle',
   trainingProgrammes: 'idle',
   funderOrganisations: 'idle',
 };
@@ -63,10 +60,7 @@ const DEFAULTS = {
   bankNames: ['IDFC First Bank'],
   accountTypes: ['Savings', 'Current'],
   courierItems: [],
-  // No seed. A partner category is a real classification an admin defined; a
-  // made-up default would flag vendors into a category nobody agreed to.
-  partnerCategories: [],
-  // No seed, for the same reason. A programme is a real entry CSR staff
+  // No seed. A programme is a real entry CSR staff
   // created; a default would offer CSR something that never happened.
   trainingProgrammes: [],
   // No seed: a funder is a real organisation an admin added, and a grant
@@ -353,16 +347,6 @@ export function getCourierItems() {
 
 export function getCourierItemNames() {
   return getCourierItems().map(item => item.name);
-}
-
-// Partner categories classify a vendor as a CSR delivery partner. CSR reads the
-// flag off the vendor; only this catalog and the vendor form write it.
-export function getPartnerCategories() {
-  return getFromCache('partnerCategories');
-}
-
-export function getPartnerCategoryNames() {
-  return getPartnerCategories().map(item => item.name);
 }
 
 // Programmes & Workshops (D-044): one list that feeds both the Workshop and

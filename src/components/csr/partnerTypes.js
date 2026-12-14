@@ -1,11 +1,14 @@
-// D-039 point 7: a partner holds a list of partner types. Rows written before
-// the list existed carry only the single partnerCategoryName, which stands in.
+// D-041: a partner's type is its linked TTA vendor's service types, read-only
+// (serviceType, comma-joined). It is empty until the vendor is linked in TTA.
+// CSR never picks or stores a type.
+export const NOT_IN_TTA = 'Not set up in TTA';
+export const NO_SERVICE_TYPE = 'No service type in TTA';
+
 export function partnerTypeNames(p) {
-  if (!p) return [];
-  if (Array.isArray(p.partnerCategoryNames) && p.partnerCategoryNames.length > 0) {
-    return p.partnerCategoryNames.filter(Boolean);
-  }
-  return p.partnerCategoryName ? [p.partnerCategoryName] : [];
+  if (!p || !p.serviceType) return [];
+  return String(p.serviceType).split(',').map((s) => s.trim()).filter(Boolean);
 }
 
 export const joinPartnerTypes = (p) => partnerTypeNames(p).join(', ');
+
+export const emptyTypeNote = (p) => (p && p.vendorRecord ? NO_SERVICE_TYPE : NOT_IN_TTA);

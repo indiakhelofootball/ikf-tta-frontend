@@ -71,12 +71,14 @@ beforeEach(() => {
     { id: 3, name: 'A1 Classes' },
     { id: 4, name: 'Kick Academy' },
   ]);
-  // Paginated, as the API returns it. Kick Academy (vendor-name id 4) has a
-  // type; A1 Classes (3) has no CSR partner record at all.
+  // Paginated, as the API returns it. D-041: a partner's type is its TTA
+  // vendor's service types (serviceType). Kick Academy (vendor-name id 4) is
+  // linked in TTA; Untyped Trust (9) is not; A1 Classes (3) has no CSR partner
+  // record at all.
   csrAPI.partnerRecords.getAll.mockResolvedValue({
     results: [
-      { id: 21, vendorNameId: 4, partnerName: 'Kick Academy', partnerCategoryName: 'Life skill' },
-      { id: 22, vendorNameId: 9, partnerName: 'Untyped Trust', partnerCategoryName: '' },
+      { id: 21, vendorNameId: 4, partnerName: 'Kick Academy', serviceType: 'Coach', partnerCategoryName: 'Life skill' },
+      { id: 22, vendorNameId: 9, partnerName: 'Untyped Trust', serviceType: '', partnerCategoryName: 'Education' },
     ],
   });
 });
@@ -152,20 +154,21 @@ describe('creating a contact', () => {
     expect(payload).not.toHaveProperty('partnerCategoryId');
   });
 
-  test("picking a partner shows the partner's own type, read-only", async () => {
+  test("picking a partner shows its TTA vendor's service type, read-only", async () => {
     render(<CSRContactFormPage />);
     await waitFor(() => expect(csrAPI.partnerRecords.getAll).toHaveBeenCalled());
 
     await userEvent.selectOptions(screen.getByLabelText(/contact type/i), 'Vendor');
     expect(screen.queryByText(/^Partner type:/)).toBeNull();
     await userEvent.selectOptions(await screen.findByLabelText(/partner organisation/i), '4');
-    expect(await screen.findByText('Partner type: Life skill (set on the partner)')).toBeInTheDocument();
+    expect(await screen.findByText('Partner type: Coach (from TTA)')).toBeInTheDocument();
   });
 
-  test("D-039: a partner with several types shows all of them, joined", async () => {
+  test("D-041: a vendor with several service types shows all of them, never the old partner types", async () => {
     csrAPI.partnerRecords.getAll.mockResolvedValue({
       results: [{
-        id: 21, vendorNameId: 4, partnerName: 'Kick Academy', partnerCategoryName: 'Life skill',
+        id: 21, vendorNameId: 4, partnerName: 'Kick Academy', serviceType: 'Coach, Ground',
+        partnerCategoryName: 'Life skill',
         partnerCategoryIds: [7, 8], partnerCategoryNames: ['Life skill', 'Player Development'],
       }],
     });
@@ -174,19 +177,20 @@ describe('creating a contact', () => {
 
     await userEvent.selectOptions(screen.getByLabelText(/contact type/i), 'Vendor');
     await userEvent.selectOptions(await screen.findByLabelText(/partner organisation/i), '4');
-    expect(await screen.findByText('Partner types: Life skill, Player Development (set on the partner)')).toBeInTheDocument();
+    expect(await screen.findByText('Partner types: Coach, Ground (from TTA)')).toBeInTheDocument();
+    expect(screen.queryByText(/Life skill|Player Development/)).toBeNull();
   });
 
-  test('a partner with no CSR partner record says its type is not set yet', async () => {
+  test('a partner with no CSR partner record says it is not set up in TTA', async () => {
     render(<CSRContactFormPage />);
     await waitFor(() => expect(csrAPI.partnerRecords.getAll).toHaveBeenCalled());
 
     await userEvent.selectOptions(screen.getByLabelText(/contact type/i), 'Vendor');
     await userEvent.selectOptions(await screen.findByLabelText(/partner organisation/i), '3');
-    expect(await screen.findByText('Partner type: not set on the partner yet')).toBeInTheDocument();
+    expect(await screen.findByText('Partner type: Not set up in TTA')).toBeInTheDocument();
   });
 
-  test('a partner record with an empty type says its type is not set yet', async () => {
+  test('a partner whose vendor is not linked in TTA says so, not its old partner type', async () => {
     csrAPI.partners.getAll.mockResolvedValue([{ id: 9, name: 'Untyped Trust' }]);
     render(<CSRContactFormPage />);
     await waitFor(() => expect(csrAPI.partnerRecords.getAll).toHaveBeenCalled());
@@ -195,7 +199,7 @@ describe('creating a contact', () => {
     const picker = await screen.findByLabelText(/partner organisation/i);
     await waitFor(() => expect(within(picker).getByRole('option', { name: 'Untyped Trust' })).toBeInTheDocument());
     await userEvent.selectOptions(picker, '9');
-    expect(await screen.findByText('Partner type: not set on the partner yet')).toBeInTheDocument();
+    expect(await screen.findByText('Partner type: Not set up in TTA')).toBeInTheDocument();
   });
 
   test('if the partner list cannot be read, no type line shows and saving still works', async () => {
@@ -490,7 +494,7 @@ describe('typed client and partner representatives', () => {
     await peopleLoaded();
     await userEvent.selectOptions(screen.getByLabelText(/contact type/i), 'Vendor');
     await userEvent.selectOptions(await screen.findByLabelText(/partner organisation/i), '4');
-    expect(await screen.findByText('Partner type: Life skill (set on the partner)')).toBeInTheDocument();
+    expect(await screen.findByText('Partner type: Coach (from TTA)')).toBeInTheDocument();
     expect(screen.queryByRole('combobox', { name: /person/i })).toBeNull();
 
     await userEvent.type(screen.getByLabelText(/^name/i), 'Ravi Kumar');

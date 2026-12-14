@@ -44,15 +44,17 @@ test('shows the partner and what it delivered; no "TTA service type" line', asyn
   render(<CSRPartnerDetailPage />);
   expect(await screen.findByRole('heading', { name: 'A1 Classes' })).toBeInTheDocument();
   expect(screen.queryByText(/TTA service type/)).not.toBeInTheDocument();
-  expect(screen.getByText('Life Skills')).toBeInTheDocument();
+  expect(screen.getByText('Coaching')).toBeInTheDocument();
+  expect(screen.queryByText('Life Skills')).not.toBeInTheDocument();
   expect(screen.getByText('Workshop')).toBeInTheDocument();
   expect(screen.getByText('Khelo Girls')).toBeInTheDocument();
   expect(screen.getByText('No contacts represent this partner yet.')).toBeInTheDocument();
 });
 
-test('every partner type shows, joined', async () => {
+// D-041: the partner types are the TTA vendor's service types (serviceType).
+test('the partner types are the vendor\'s service types, never the old CSR Partner Types', async () => {
   csrAPI.partnerRecords.getById.mockResolvedValue({
-    id: 5, vendorNameId: 31, name: 'A1 Classes',
+    id: 5, vendorNameId: 31, name: 'A1 Classes', serviceType: 'Coach, Ground',
     partnerCategoryId: 7, partnerCategoryName: 'Life Skills',
     partnerCategoryIds: [7, 8], partnerCategoryNames: ['Life Skills', 'Player Development'],
     isActive: true, vendorRecord: null,
@@ -60,7 +62,19 @@ test('every partner type shows, joined', async () => {
   render(<CSRPartnerDetailPage />);
   await screen.findByRole('heading', { name: 'A1 Classes' });
   expect(screen.getByText('Partner types')).toBeInTheDocument();
-  expect(screen.getByText('Life Skills, Player Development')).toBeInTheDocument();
+  expect(screen.getByText('Coach, Ground')).toBeInTheDocument();
+  expect(screen.queryByText(/Life Skills|Player Development/)).not.toBeInTheDocument();
+});
+
+test('a partner whose vendor is not linked in TTA shows "Not set up in TTA" as its types', async () => {
+  csrAPI.partnerRecords.getById.mockResolvedValue({
+    id: 5, vendorNameId: 31, name: 'A1 Classes', serviceType: '',
+    partnerCategoryNames: ['Life Skills'], isActive: true, vendorRecord: null,
+  });
+  render(<CSRPartnerDetailPage />);
+  await screen.findByRole('heading', { name: 'A1 Classes' });
+  expect(screen.getByText('Not set up in TTA')).toBeInTheDocument();
+  expect(screen.queryByText('Life Skills')).not.toBeInTheDocument();
 });
 
 test('a partner with no TTA vendor record says so, and no removed notice shows', async () => {

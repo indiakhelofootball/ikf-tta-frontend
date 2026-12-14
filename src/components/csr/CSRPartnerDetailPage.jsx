@@ -7,7 +7,7 @@ import useGrants from '../../auth/useGrants';
 import ConfirmDialog from '../common/ConfirmDialog';
 import { activityStatusPillClass } from './activityVisibility';
 import PartnerTTASummary from './PartnerTTASummary';
-import { joinPartnerTypes } from './partnerTypes';
+import { emptyTypeNote, joinPartnerTypes } from './partnerTypes';
 import '../../styles/csrDesign.css';
 
 // CSRProjectDetailPage reads location.state.tab; 2 is its Activities tab, the
@@ -143,7 +143,7 @@ export default function CSRPartnerDetailPage() {
         <div className="facts nb">
           <div className="fc">
             <div className="fl">Partner types</div>
-            <div className={`fv${types ? '' : ' em'}`}>{types || 'Not set'}</div>
+            <div className={`fv${types ? '' : ' em'}`}>{types || emptyTypeNote(partner)}</div>
           </div>
           <div className="fc">
             <div className="fl">Status</div>

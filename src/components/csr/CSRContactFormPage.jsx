@@ -14,7 +14,7 @@ import { csrAPI } from '../../services/api';
 import { getAllPages } from '../../services/allPages';
 import CSRCombobox from './CSRCombobox';
 import { GRANT_TABS, grantTabState } from './grantTabs';
-import { partnerTypeNames } from './partnerTypes';
+import { emptyTypeNote, partnerTypeNames } from './partnerTypes';
 import '../../styles/csrDesign.css';
 
 // The three sides the 26 Aug review named: IKF representative, client
@@ -72,7 +72,7 @@ export default function CSRContactFormPage() {
   // names whose service type is Partner.
   const [partners, setPartners] = useState([]);
   const [partnerError, setPartnerError] = useState('');
-  // vendorNameId -> the partner's own type, from the CSR Partners page (D-022).
+  // vendorNameId -> the partner's type: its TTA vendor's service types (D-041).
   // null until loaded, and stays null if the read fails: the line is then
   // simply not shown, and saving is unaffected.
   const [partnerTypes, setPartnerTypes] = useState(null);
@@ -146,7 +146,7 @@ export default function CSRContactFormPage() {
       .then((data) => {
         if (!active) return;
         const rows = Array.isArray(data) ? data : data?.results || [];
-        setPartnerTypes(new Map(rows.map((r) => [String(r.vendorNameId), partnerTypeNames(r)])));
+        setPartnerTypes(new Map(rows.map((r) => [String(r.vendorNameId), { names: partnerTypeNames(r), note: emptyTypeNote(r) }])));
       })
       .catch(() => { if (active) setPartnerTypes(null); });
     return () => { active = false; };
@@ -187,7 +187,7 @@ export default function CSRContactFormPage() {
   const isTyped = isTypedType(form.contactType);
 
   const pickedPartnerTypes = partnerTypes && form.partnerId !== ''
-    ? partnerTypes.get(String(form.partnerId)) || []
+    ? partnerTypes.get(String(form.partnerId)) || { names: [], note: emptyTypeNote(null) }
     : null;
 
   const setField = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
@@ -247,8 +247,8 @@ export default function CSRContactFormPage() {
     if (!typed && form.personId === '') { setError('Pick a person'); return; }
     const payload = {
       contactType: form.contactType,
-      // partnerCategoryId is deliberately absent (D-022): a partner's type is
-      // the partner's own, and leaving the key out keeps a contact's legacy
+      // partnerCategoryId is deliberately absent (D-022, D-041): a partner's
+      // type is read from its TTA vendor, and leaving the key out keeps a contact's legacy
       // value rather than clearing it. partnerId is null, not '', because it is
       // an FK.
       partnerId: form.contactType === PARTNER_TYPE && form.partnerId !== ''
@@ -382,8 +382,8 @@ export default function CSRContactFormPage() {
           )}
 
           {/* WHICH partner, asked only once the answer can mean something.
-              The partner's type is not asked here: it is the partner's own,
-              set once on the CSR Partners page (D-022), and shown read-only. */}
+              The partner's type is not asked here: it is its TTA vendor's
+              service types (D-041), shown read-only. */}
           {form.contactType === PARTNER_TYPE && (
             <div className="pform-field">
               <label htmlFor="c-partner">Partner organisation</label>
@@ -406,9 +406,9 @@ export default function CSRContactFormPage() {
               </p>
               {pickedPartnerTypes !== null && (
                 <p className="pform-help">
-                  {pickedPartnerTypes.length > 0
-                    ? `Partner ${pickedPartnerTypes.length > 1 ? 'types' : 'type'}: ${pickedPartnerTypes.join(', ')} (set on the partner)`
-                    : 'Partner type: not set on the partner yet'}
+                  {pickedPartnerTypes.names.length > 0
+                    ? `Partner ${pickedPartnerTypes.names.length > 1 ? 'types' : 'type'}: ${pickedPartnerTypes.names.join(', ')} (from TTA)`
+                    : `Partner type: ${pickedPartnerTypes.note}`}
                 </p>
               )}
             </div>

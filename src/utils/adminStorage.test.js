@@ -172,40 +172,18 @@ describe('warm start across reloads', () => {
   });
 });
 
-// Partner categories are the catalog that lets a vendor be named as the partner
-// who ran a CSR workshop. CSR reads the flag off the vendor, so if this category
-// is not fetched or not written the picker there is empty for a reason nobody
-// can see from CSR.
+// D-041: a CSR partner's type is its TTA vendor's service types, so the
+// retired CSR Partner Types list is no longer read at login.
 describe('partner categories', () => {
-  test('the login refresh asks the API for partner_category', async () => {
+  test('the login refresh never asks the API for partner_category', async () => {
     configAPI.getByCategory.mockResolvedValue([]);
     const store = loadStore();
 
     await store.refreshAllFromAPI();
 
-    expect(configAPI.getByCategory).toHaveBeenCalledWith('partner_category');
-  });
-
-  test('names come back from the cache, and there is no seed to hide an empty catalog', async () => {
-    configAPI.getByCategory.mockResolvedValue([CONFIG_ROW(7, 'Workshop Partner')]);
-    const store = loadStore();
-    expect(store.getPartnerCategoryNames()).toEqual([]);
-
-    await store.refreshAllFromAPI();
-
-    expect(store.getPartnerCategoryNames()).toEqual(['Workshop Partner']);
-  });
-
-  test('saving writes the rows under the partner_category category', async () => {
-    configAPI.getByCategory.mockResolvedValue([]);
-    const store = loadStore();
-    await store.refreshAllFromAPI();
-
-    await store.addConfigOption('partnerCategories', { id: 'local-1', name: 'Training Partner', comment: '' });
-
-    expect(configAPI.bulk).toHaveBeenCalledWith([
-      expect.objectContaining({ category: 'partner_category', value: 'Training Partner' }),
-    ]);
+    expect(configAPI.getByCategory).toHaveBeenCalledWith('service_type');
+    expect(configAPI.getByCategory).not.toHaveBeenCalledWith('partner_category');
+    expect(store.getPartnerCategoryNames).toBeUndefined();
   });
 });
 

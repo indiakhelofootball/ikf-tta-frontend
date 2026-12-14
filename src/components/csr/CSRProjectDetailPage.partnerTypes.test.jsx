@@ -1,5 +1,6 @@
-// D-039: a partner representative on the grant's Contacts tab shows every type
-// its partner holds, joined, not only the first.
+// D-041: a partner representative on the grant's Contacts tab shows its
+// partner's type, which is the partner's TTA vendor service types
+// (partnerServiceType); never the old CSR Partner Types.
 import React from 'react';
 import { render, screen } from '@testing-library/react';
 import '@testing-library/jest-dom';
@@ -46,20 +47,32 @@ beforeEach(() => {
   csrAPI.expenseTags.getAll.mockResolvedValue([]);
 });
 
-test('a partner representative shows all of its partner types, joined', async () => {
+test("a partner representative shows its partner's vendor service types", async () => {
   csrAPI.contacts.getAll.mockResolvedValue([{
-    id: 1, name: 'Sameer Joshi', projectId: 7, contactType: 'Vendor', partnerName: 'A1 Classes',
+    id: 1, name: 'Sameer Joshi', projectId: 7, contactType: 'Vendor', partnerId: 31, partnerName: 'A1 Classes',
+    partnerServiceType: 'Coach, Ground',
     partnerCategoryName: 'Life Skills', partnerCategoryNames: ['Life Skills', 'Education'],
   }]);
   render(<CSRProjectDetailPage />);
-  expect(await screen.findByText('Partner · A1 Classes · Life Skills, Education')).toBeInTheDocument();
+  expect(await screen.findByText('Partner · A1 Classes · Coach, Ground')).toBeInTheDocument();
+  expect(screen.queryByText(/Life Skills/)).not.toBeInTheDocument();
 });
 
-test('a contact read before the list existed still shows its single type', async () => {
+test('a partner whose vendor is not linked in TTA says so, never its old partner type', async () => {
   csrAPI.contacts.getAll.mockResolvedValue([{
-    id: 1, name: 'Sameer Joshi', projectId: 7, contactType: 'Vendor', partnerName: 'A1 Classes',
-    partnerCategoryName: 'Life Skills',
+    id: 1, name: 'Sameer Joshi', projectId: 7, contactType: 'Vendor', partnerId: 32, partnerName: 'Kick Academy',
+    partnerServiceType: '', partnerCategoryName: 'Life Skills', partnerCategoryNames: ['Life Skills'],
   }]);
   render(<CSRProjectDetailPage />);
-  expect(await screen.findByText('Partner · A1 Classes · Life Skills')).toBeInTheDocument();
+  expect(await screen.findByText('Partner · Kick Academy · Not set up in TTA')).toBeInTheDocument();
+  expect(screen.queryByText(/Life Skills/)).not.toBeInTheDocument();
+});
+
+test('a partner representative with no partner organisation shows no kind', async () => {
+  csrAPI.contacts.getAll.mockResolvedValue([{
+    id: 1, name: 'Sameer Joshi', projectId: 7, contactType: 'Vendor', partnerId: null, partnerName: '',
+    partnerServiceType: '',
+  }]);
+  render(<CSRProjectDetailPage />);
+  expect(await screen.findByText('Partner')).toBeInTheDocument();
 });

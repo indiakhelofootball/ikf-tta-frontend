@@ -39,7 +39,7 @@ test('lists each partner with its type, counts and state', async () => {
   render(<CSRPartnersPage />);
   expect(await screen.findByText('A1 Classes')).toBeInTheDocument();
   expect(screen.getByText('Kick Academy')).toBeInTheDocument();
-  expect(screen.getAllByText('Life Skills')).toHaveLength(2);
+  expect(screen.getAllByText('Coaching')).toHaveLength(2);
   expect(screen.getByText('3 activities')).toBeInTheDocument();
   expect(screen.getByText('1 contact')).toBeInTheDocument();
   expect(screen.getByText('Active')).toBeInTheDocument();
@@ -64,23 +64,45 @@ test('Add partner shows with CSR edit and is hidden without it', async () => {
   expect(screen.queryByRole('button', { name: /add partner/i })).toBeNull();
 });
 
-test('a partner with several types shows all of them, and search finds it by any', async () => {
+// D-041: a partner's type is its TTA vendor's service types (serviceType),
+// never the old CSR Partner Types it was once given.
+test('a partner\'s type is its vendor\'s service types, and search finds it by any', async () => {
   csrAPI.partnerRecords.getAll.mockResolvedValue({ results: [
     {
       ...PARTNER,
-      partnerCategoryIds: [7, 8, 9],
-      partnerCategoryNames: ['Life Skills', 'Player Development', 'Education'],
+      serviceType: 'Coach, Ground',
+      partnerCategoryIds: [7, 8],
+      partnerCategoryNames: ['Life Skills', 'Education'],
     },
-    { ...PARTNER, id: 6, name: 'Kick Academy', partnerCategoryIds: [7], partnerCategoryNames: ['Life Skills'] },
+    { ...PARTNER, id: 6, name: 'Kick Academy', serviceType: 'Transport' },
   ] });
   render(<CSRPartnersPage />);
-  expect(await screen.findByText('Life Skills, Player Development, Education')).toBeInTheDocument();
-  fireEvent.change(screen.getByLabelText('Search partners'), { target: { value: 'educat' } });
+  expect(await screen.findByText('Coach, Ground')).toBeInTheDocument();
+  expect(screen.queryByText(/Life Skills|Education/)).toBeNull();
+  fireEvent.change(screen.getByLabelText('Search partners'), { target: { value: 'ground' } });
   expect(screen.getByText('A1 Classes')).toBeInTheDocument();
   expect(screen.queryByText('Kick Academy')).toBeNull();
-  fireEvent.change(screen.getByLabelText('Search partners'), { target: { value: 'player dev' } });
-  expect(screen.getByText('A1 Classes')).toBeInTheDocument();
-  expect(screen.queryByText('Kick Academy')).toBeNull();
+  fireEvent.change(screen.getByLabelText('Search partners'), { target: { value: 'life' } });
+  expect(screen.queryByText('A1 Classes')).toBeNull();
+});
+
+test('a partner whose vendor is not linked in TTA says so as its type', async () => {
+  csrAPI.partnerRecords.getAll.mockResolvedValue({ results: [
+    { ...PARTNER, serviceType: '', partnerCategoryNames: ['Life Skills'] },
+  ] });
+  render(<CSRPartnersPage />);
+  expect(await screen.findByText('Not set up in TTA')).toBeInTheDocument();
+  expect(screen.queryByText('Life Skills')).toBeNull();
+  expect(screen.getByText('Partner type')).toBeInTheDocument();
+});
+
+test('a partner whose linked vendor has no service type says that, not that it is missing from TTA', async () => {
+  csrAPI.partnerRecords.getAll.mockResolvedValue({ results: [
+    { ...PARTNER, serviceType: '', vendorRecord: { id: 9, name: 'A1 Classes', serviceTypes: [] } },
+  ] });
+  render(<CSRPartnersPage />);
+  expect(await screen.findByText('No service type in TTA')).toBeInTheDocument();
+  expect(screen.queryByText('Not set up in TTA')).toBeNull();
 });
 
 test('search narrows the list', async () => {

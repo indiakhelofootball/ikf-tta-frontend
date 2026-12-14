@@ -51,7 +51,6 @@ const CONFIG_CATEGORIES = {
   bankNames: 'bank_name',
   accountTypes: 'account_type',
   courierItems: 'courier_item',
-  partnerCategories: 'partner_category',
   funderOrganisations: 'csr_funder',
 };
 
@@ -661,7 +660,6 @@ export default function AdminPage() {
       const noun = {
         service_type: 'service type',
         entity_type: 'entity type',
-        partner_category: 'partner category',
       }[category] || category;
       const parts = [`${c.vendors || 0} vendor(s)`];
       if (c.workOrders) parts.push(`${c.workOrders} work order(s)`);
@@ -809,7 +807,7 @@ export default function AdminPage() {
           >
             <OptionPanel
               title="Service Types"
-              subtitle="What TTA pays a vendor for (e.g. Photography, Videography, Printing), offered when adding a vendor. Not used by CSR: a CSR partner's type is under CSR > CSR Partner Types. Renaming one updates every vendor already using it."
+              subtitle="What TTA pays a vendor for (e.g. Photography, Videography, Printing), offered when adding a vendor. A CSR partner shows its vendor's service types as its partner type. Renaming one updates every vendor already using it."
               {...listProps('vendorTypes')}
               onSave={handleSave('vendorTypes')}
               onRename={handleVendorTagRename('service_type', 'vendorTypes')}
@@ -877,13 +875,6 @@ export default function AdminPage() {
               {...listProps('funderOrganisations')}
               onSave={handleSave('funderOrganisations')}
               onRename={handleCatalogRename('csr_funder', 'funder', 'funderOrganisations', 'CSR grant')}
-            />
-            <OptionPanel
-              title="CSR Partner Types"
-              subtitle="The kinds of CSR partner (e.g. Education, Life skills). Picked on CSR > Partners for each partner. Used by CSR only; a vendor's Service Type is a separate TTA list. Renaming one updates every partner already using it."
-              {...listProps('partnerCategories')}
-              onSave={handleSave('partnerCategories')}
-              onRename={handleVendorTagRename('partner_category', 'partnerCategories')}
             />
             <OptionPanel
               title="Activity Types"

@@ -29,7 +29,7 @@ import '../../styles/csrDesign.css';
 import useGrants from '../../auth/useGrants';
 import { GRANT_TABS } from './grantTabs';
 import { activityLocation } from './activityLocation';
-import { joinPartnerTypes } from './partnerTypes';
+import { NOT_IN_TTA } from './partnerTypes';
 import {
   ATHLETE_CATEGORIES, categoryFromDob, downloadTemplate, FIELD_LABELS,
   MAX_IMPORT_BYTES, readFileAsArrayBuffer, rowsFromWorkbook,
@@ -84,10 +84,13 @@ const CONTACT_TYPE_LABELS = { Client: 'Client', IKF: 'IKF', Vendor: 'Partner' };
 // alone cannot tell a life-skills partner from an education one, which is the
 // whole reason the category was asked for.
 // The partner organisation, when recorded, sits between the two: "Partner \u00b7
-// A1 Classes \u00b7 Life skill".
+// A1 Classes \u00b7 Coaching". D-041: the kind is the partner's TTA vendor
+// service types (partnerServiceType), never the old CSR Partner Types.
 const contactTypeLabel = (c) => {
   const base = c.contactType ? CONTACT_TYPE_LABELS[c.contactType] || c.contactType : '\u2014';
-  return [base, c.partnerName, joinPartnerTypes(c)].filter(Boolean).join(' \u00b7 ');
+  const hasPartner = c.contactType === 'Vendor' && (c.partnerId != null || Boolean(c.partnerName));
+  const kind = hasPartner ? c.partnerServiceType || NOT_IN_TTA : '';
+  return [base, c.partnerName, kind].filter(Boolean).join(' \u00b7 ');
 };
 
 // Why a tag is not on the certificate. Payment status first: money that never

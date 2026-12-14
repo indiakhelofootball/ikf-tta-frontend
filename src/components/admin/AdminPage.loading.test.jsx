@@ -122,7 +122,7 @@ test('the CSR lists and Activity Types load the same way', async () => {
   render(<AdminPage />);
   fireEvent.click(screen.getByText('CSR'));
 
-  ['Funder Organisations', 'CSR Partner Types', 'Activity Types'].forEach((title) => {
+  ['Funder Organisations', 'Activity Types'].forEach((title) => {
     expect(within(panelTitled(title)).getByText('Loading…')).toBeInTheDocument();
   });
   expect(screen.queryByText('No options added yet.')).not.toBeInTheDocument();
@@ -135,4 +135,22 @@ test('the CSR lists and Activity Types load the same way', async () => {
   csrAPI.activityTypes.getAll.mockResolvedValue([{ id: 3, name: 'Trial' }]);
   fireEvent.click(within(panelTitled('Activity Types')).getByRole('button', { name: 'Retry' }));
   await waitFor(() => expect(within(panelTitled('Activity Types')).getByText('Trial')).toBeInTheDocument());
+});
+
+// D-041 (owner, 3 and 14 Dec 2026): a CSR partner's type is its TTA vendor's
+// service types, so Admin > CSR no longer offers a CSR Partner Types list.
+test('Admin > CSR has no CSR Partner Types list and never reads it', async () => {
+  render(<AdminPage />);
+  fireEvent.click(screen.getByText('CSR'));
+  expect(panelTitled('Funder Organisations')).toBeInTheDocument();
+  expect(screen.queryByText('CSR Partner Types')).not.toBeInTheDocument();
+  await waitFor(() => expect(configAPI.getByCategory).toHaveBeenCalledWith('service_type'));
+  expect(configAPI.getByCategory).not.toHaveBeenCalledWith('partner_category');
+});
+
+test('the Service Types help says a CSR partner shows its vendor\'s service types', () => {
+  render(<AdminPage />);
+  const panel = panelTitled('Service Types');
+  expect(within(panel).getByText(/A CSR partner shows its vendor's service types as its partner type\./)).toBeInTheDocument();
+  expect(within(panel).queryByText(/Not used by CSR/)).not.toBeInTheDocument();
 });
