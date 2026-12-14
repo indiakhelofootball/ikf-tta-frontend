@@ -9,7 +9,7 @@ const src = fs.readFileSync(path.join(__dirname, 'CSRProjectDetailPage.jsx'), 'u
 
 test('the tab positions match the order the grant page draws its tabs in', () => {
   const drawn = [...src.matchAll(/<Tab label=(?:"([^"]+)"|\{tabCount\('([^']+)')/g)]
-    .map((m) => (m[1] || m[2]).toLowerCase());
+    .map((m) => (m[1] || m[2]).toLowerCase().split(' ')[0]);
   const named = Object.entries(GRANT_TABS).sort((a, b) => a[1] - b[1]).map(([k]) => k);
   expect(drawn).toEqual(named);
 });

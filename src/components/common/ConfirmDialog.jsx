@@ -29,6 +29,8 @@ export default function ConfirmDialog({
   busy = false,
   onConfirm,
   onClose,
+  // For a cancel button that does more than dismiss; Escape and the backdrop only dismiss.
+  onCancel = onClose,
 }) {
   return (
     <Dialog
@@ -45,7 +47,7 @@ export default function ConfirmDialog({
           : message}
       </DialogContent>
       <DialogActions>
-        <Button onClick={onClose} disabled={busy}>{cancelLabel}</Button>
+        <Button onClick={onCancel} disabled={busy}>{cancelLabel}</Button>
         <Button
           onClick={onConfirm}
           variant="contained"

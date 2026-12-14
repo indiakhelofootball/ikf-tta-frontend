@@ -13,6 +13,7 @@ import {
 
 import CSRProjectDetailView, { ttaProjectIdentity } from './CSRProjectDetailView';
 import CSRContractManagementPage from './CSRContractManagementPage';
+import CSRGrantLeftToAdd from './CSRGrantLeftToAdd';
 import CSRGrantFunderTab from './CSRGrantFunderTab';
 import ConfirmDialog from '../common/ConfirmDialog';
 import { certificateFreezeState } from './csrContractRules';
@@ -252,7 +253,7 @@ function GrantTrials({ project, editable }) {
             <div className="lwrap" key={t.id}>
               <div className="lgrid lgrid--trials lgrid--6 lrow">
                 <span className="fig nowrap">{t.trialCode}</span>
-                <span className="t1">{t.trialName}</span>
+                <span className="t1">{t.trialName === t.trialCode ? project.ttaProjectName || t.trialName : t.trialName}</span>
                 <span className="t2">{trialCities(t)}</span>
                 <span className="t2">{t.season || '—'}</span>
                 <span className="t2">{trialDates(t)}</span>
@@ -344,6 +345,11 @@ export default function CSRProjectDetailPage() {
     if (requested === 'athletes') return GRANT_TABS.athletes;
     return typeof requested === 'number' ? requested : 0;
   });
+  // null until this grant's contracts are known, so nothing is called missing
+  // before (or without) a successful read. Same for the expense list.
+  const [contracts, setContracts] = useState(null);
+  const [expensesLoaded, setExpensesLoaded] = useState(false);
+  const [contractStart, setContractStart] = useState(null);
   const [toast, setToast] = useState({ open: false, message: '', severity: 'success' });
   // Rows with no edit permission and no separate detail view (expense tags
   // always; contacts/activities/reports for a view-only grant) open in place
@@ -379,6 +385,8 @@ export default function CSRProjectDetailPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [savedMsg]);
 
+  const clearContractStart = useCallback(() => setContractStart(null), []);
+
   const asList = (data) => (Array.isArray(data) ? data : data?.results || []);
 
   // Each call settles on its own, so one failed list cannot take the grant
@@ -387,13 +395,14 @@ export default function CSRProjectDetailPage() {
   // The type catalogue is optional: every activity carries activityTypeName.
   const load = useCallback(async () => {
     setLoading(true);
-    const [p, acts, reps, cons, types, aths] = await Promise.allSettled([
+    const [p, acts, reps, cons, types, aths, wos] = await Promise.allSettled([
       csrAPI.projects.getById(id),
       getAllPages(csrAPI.activities.getAll, { project: id }),
       getAllPages(csrAPI.reports.getAll, { project: id }),
       getAllPages(csrAPI.contacts.getAll, { project: id }),
       getAllPages(csrAPI.activityTypes.getAll).catch(() => []),
       getAllPages(csrAPI.athletes.getAll, { project: id }),
+      getAllPages(csrAPI.workOrders.getAll, { project: id }),
     ]);
     const listOf = (r) => (r.status === 'fulfilled' ? asList(r.value) : []);
     if (p.status === 'fulfilled') {
@@ -408,6 +417,7 @@ export default function CSRProjectDetailPage() {
     setContacts(listOf(cons));
     setActivityTypes(listOf(types));
     setAthletes(listOf(aths));
+    setContracts(wos.status === 'fulfilled' ? asList(wos.value) : null);
     setListFailed({
       activities: acts.status === 'rejected',
       reports: reps.status === 'rejected',
@@ -420,6 +430,7 @@ export default function CSRProjectDetailPage() {
       try {
         setExpenses(await getAllPages(csrAPI.expenseTags.getAll, { project: id }));
         setExpensesFailed(false);
+        setExpensesLoaded(true);
       } catch {
         setExpenses([]);
         setExpensesFailed(true);
@@ -845,6 +856,20 @@ export default function CSRProjectDetailPage() {
       Could not load {what}.
     </Alert>
   );
+  const openContracts = (startWith) => () => {
+    setContractStart(startWith);
+    setTab(GRANT_TABS.contracts);
+  };
+  const addOn = (kind) => () => navigate(`/csr/${kind}/new?project=${id}`);
+  const leftToAdd = !editable || project.status === 'Closed' ? [] : [
+    contracts?.length === 0 && { label: 'Record Contract', onClick: openContracts('contract') },
+    contracts && !contracts.some((c) => c.deliverables?.length)
+      && { label: 'Add Deliverable', onClick: openContracts('deliverable') },
+    !listFailed.activities && activities.length === 0 && { label: 'Add Activity', onClick: addOn('activities') },
+    !listFailed.reports && reports.length === 0 && { label: 'Add Report', onClick: addOn('reports') },
+    expensesLoaded && !expensesFailed && expenses.length === 0
+      && { label: 'Tag Expense', onClick: addOn('expenses') },
+  ].filter(Boolean);
   const tabCount = (label, list, failed) => (failed ? label : `${label} (${list.length})`);
 
   return (
@@ -902,16 +927,19 @@ export default function CSRProjectDetailPage() {
         <Tab label={tabCount('Contacts', contacts, listFailed.contacts)} />
         <Tab label={tabCount('Activities', activities, listFailed.activities)} />
         <Tab label={tabCount('Reports', reports, listFailed.reports)} />
-        <Tab label="Contracts" />
+        <Tab label="Contracts & Deliverables" />
         <Tab label={tabCount('Athletes', athletes, listFailed.athletes)} />
         {canViewUtilisation && <Tab label="Utilisation" />}
         {showFunderTab && <Tab label="Funder" value={GRANT_TABS.funder} />}
       </Tabs>
 
       {tab === 0 && (
-        <CSRProjectDetailView project={project}>
-          <GrantTrials project={project} editable={editable} />
-        </CSRProjectDetailView>
+        <>
+          <CSRGrantLeftToAdd items={leftToAdd} />
+          <CSRProjectDetailView project={project}>
+            <GrantTrials project={project} editable={editable} />
+          </CSRProjectDetailView>
+        </>
       )}
 
       {tab === 1 && (
@@ -1259,7 +1287,12 @@ export default function CSRProjectDetailPage() {
         </Box>
       )}
 
-      {tab === 4 && <CSRContractManagementPage projectId={id} />}
+      {tab === GRANT_TABS.contracts && (
+        <CSRContractManagementPage
+          projectId={id} startWith={contractStart}
+          onStarted={clearContractStart} onContractsLoaded={setContracts}
+        />
+      )}
 
       {tab === GRANT_TABS.funder && showFunderTab && <CSRGrantFunderTab projectId={project.id} />}
 

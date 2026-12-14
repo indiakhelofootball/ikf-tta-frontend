@@ -27,12 +27,17 @@ const DELIVERABLE_FIELDS = [
   'title', 'description', 'targetCount', 'completedCount', 'dueDate', 'status', 'workOrderId',
 ];
 
-export default function CSRContractManagementPage({ projectId }) {
+// `startWith` ('contract' | 'deliverable') opens that form once the list is in,
+// for the grant page's "These are left" buttons.
+export default function CSRContractManagementPage({
+  projectId, startWith = null, onStarted, onContractsLoaded,
+}) {
   const { canEdit } = useGrants();
   const editable = canEdit('csr');
 
   const [contracts, setContracts] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [search, setSearch] = useState('');
   const [progress, setProgress] = useState('All');
   const [saving, setSaving] = useState(false);
@@ -52,13 +57,17 @@ export default function CSRContractManagementPage({ projectId }) {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      setContracts(await getAllPages(csrAPI.workOrders.getAll, projectId ? { project: projectId } : {}));
+      const list = await getAllPages(csrAPI.workOrders.getAll, projectId ? { project: projectId } : {});
+      setContracts(list);
+      setLoadFailed(false);
+      onContractsLoaded?.(list);
     } catch (e) {
+      setLoadFailed(true);
       notify(e.message || 'Failed to load grant contracts.', 'error');
     } finally {
       setLoading(false);
     }
-  }, [projectId]);
+  }, [projectId, onContractsLoaded]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -126,6 +135,32 @@ export default function CSRContractManagementPage({ projectId }) {
     setServerErrors({});
     setDeliverableModal({ open: true, editing: null, contract });
   };
+  // From the top of the tab: one contract is picked for you, several are asked
+  // about in the form, and none is explained rather than left as a dead button.
+  const addDeliverable = () => {
+    if (contracts.length === 0) {
+      setConfirmState({
+        title: 'Record the contract first',
+        message: 'A deliverable belongs to a contract, and this grant has none yet. Record the contract, then add what it promises.',
+        confirmLabel: 'Record Contract',
+        destructive: false,
+        onConfirm: () => { setConfirmState(null); openCreateContract(); },
+      });
+      return;
+    }
+    openCreateDeliverable(contracts.length === 1 ? contracts[0] : null);
+  };
+
+  useEffect(() => {
+    if (!startWith || loading) return;
+    if (!loadFailed) {
+      if (startWith === 'contract') openCreateContract();
+      else addDeliverable();
+    }
+    onStarted?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [startWith, loading]);
+
   const openEditDeliverable = (contract, deliverable) => {
     setServerErrors({});
     setDeliverableModal({ open: true, editing: deliverable, contract });
@@ -142,7 +177,7 @@ export default function CSRContractManagementPage({ projectId }) {
     setSaving(true);
     setServerErrors({});
     try {
-      const body = { ...payload, workOrderId: deliverableModal.contract.id };
+      const body = { ...payload, workOrderId: deliverableModal.contract?.id ?? payload.workOrderId };
       if (deliverableModal.editing) {
         await csrAPI.deliverables.update(deliverableModal.editing.id, body);
         notify('Deliverable updated.');
@@ -193,11 +228,19 @@ export default function CSRContractManagementPage({ projectId }) {
       >
         <Typography variant="subtitle1">Grant Contracts</Typography>
         {editable && (
-          <Button size="small" startIcon={<AddIcon />} onClick={openCreateContract}>
-            Record Contract
-          </Button>
+          <Stack direction="row" spacing={1}>
+            <Button size="small" startIcon={<AddIcon />} onClick={openCreateContract}>
+              Record Contract
+            </Button>
+            <Button size="small" startIcon={<AddIcon />} onClick={addDeliverable} disabled={loading || loadFailed}>
+              Add Deliverable
+            </Button>
+          </Stack>
         )}
       </Stack>
+      <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+        A deliverable is anything promised to the funder, for example 50 players trained or 4 workshops.
+      </Typography>
 
       <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} sx={{ mb: 2 }}>
         <TextField
@@ -266,6 +309,7 @@ export default function CSRContractManagementPage({ projectId }) {
         open={deliverableModal.open}
         deliverable={deliverableModal.editing}
         contractLabel={deliverableModal.contract ? contractLabel(deliverableModal.contract) : ''}
+        contracts={deliverableModal.open && !deliverableModal.contract ? contracts : undefined}
         onClose={closeDeliverableModal}
         onSave={saveDeliverable}
         saving={saving}

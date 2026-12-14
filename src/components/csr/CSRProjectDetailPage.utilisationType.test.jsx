@@ -18,6 +18,7 @@ jest.mock('react-router-dom', () => ({
 
 jest.mock('../../services/api', () => ({
   csrAPI: {
+    workOrders: { getAll: () => Promise.resolve([]) },
     projects: { getById: jest.fn(), patch: jest.fn() },
     activities: { getAll: jest.fn() },
     reports: { getAll: jest.fn() },

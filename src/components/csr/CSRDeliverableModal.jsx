@@ -4,7 +4,7 @@ import {
   TextField, MenuItem, Button, Stack, FormControlLabel, Switch, Typography,
 } from '@mui/material';
 
-import { DELIVERABLE_STATUSES } from './csrContractRules';
+import { DELIVERABLE_STATUSES, contractLabel as labelOf } from './csrContractRules';
 
 const EMPTY = {
   title: '', description: '', targetCount: '', completedCount: '',
@@ -12,9 +12,11 @@ const EMPTY = {
 };
 
 export default function CSRDeliverableModal({
-  open, deliverable, contractLabel, onClose, onSave, saving, serverErrors,
+  open, deliverable, contractLabel, contracts, onClose, onSave, saving, serverErrors,
 }) {
   const [form, setForm] = useState(EMPTY);
+  // Set only when the form was opened without a contract and there are several.
+  const [contractId, setContractId] = useState('');
   const [errors, setErrors] = useState({});
 
   useEffect(() => {
@@ -31,6 +33,7 @@ export default function CSRDeliverableModal({
     } else {
       setForm(EMPTY);
     }
+    setContractId('');
     setErrors({});
   }, [deliverable, open]);
 
@@ -46,6 +49,7 @@ export default function CSRDeliverableModal({
 
   const validate = () => {
     const next = {};
+    if (contracts && contractId === '') next.workOrderId = 'Pick the contract';
     if (!form.title.trim()) next.title = 'Required';
     if (form.targetCount !== '' && Number(form.targetCount) < 0) next.targetCount = 'Cannot be negative';
     if (form.completedCount !== '' && Number(form.completedCount) < 0) {
@@ -64,6 +68,7 @@ export default function CSRDeliverableModal({
   const handleSave = () => {
     if (!validate()) return;
     onSave({
+      ...(contracts ? { workOrderId: contractId } : {}),
       title: form.title.trim(),
       description: form.description.trim(),
       targetCount: form.targetCount === '' ? null : Number(form.targetCount),
@@ -82,6 +87,18 @@ export default function CSRDeliverableModal({
       </DialogTitle>
       <DialogContent>
         <Stack spacing={2} sx={{ mt: 1 }}>
+          {contracts && (
+            <TextField
+              label="Contract" value={contractId} select fullWidth
+              onChange={(e) => {
+                setContractId(e.target.value);
+                setErrors((prev) => ({ ...prev, workOrderId: undefined }));
+              }}
+              error={!!errors.workOrderId} helperText={errors.workOrderId}
+            >
+              {contracts.map((c) => <MenuItem key={c.id} value={c.id}>{labelOf(c)}</MenuItem>)}
+            </TextField>
+          )}
           <TextField
             label="Title" value={form.title} onChange={setField('title')}
             error={!!errors.title} helperText={errors.title} fullWidth

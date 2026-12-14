@@ -11,6 +11,9 @@ import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
 
 import { csrAPI } from '../../services/api';
+import { getAllPages } from '../../services/allPages';
+import { pendingDeliverables } from './csrContractRules';
+import { GRANT_TABS, grantTabState } from './grantTabs';
 import useFreshConfigList from './useFreshConfigList';
 import ConfigListHelp from './ConfigListHelp';
 import ConfirmDialog from '../common/ConfirmDialog';
@@ -71,6 +74,8 @@ export default function CSRProjectFormPage() {
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
   const [confirmZero, setConfirmZero] = useState(false);
+  // Closing a grant with promised work still open: { failed, titles }.
+  const [closing, setClosing] = useState(null);
   // On a new grant the year follows the start date until someone picks one.
   const [fyPicked, setFyPicked] = useState(false);
   // null until the picker has loaded the project + season's cities.
@@ -235,11 +240,35 @@ export default function CSRProjectFormPage() {
       setConfirmZero(true);
       return;
     }
-    save();
+    checkClosing();
+  };
+
+  // Closing freezes the certificate, so deliverables still open are named first.
+  // Never a block, and a failed check says it could not look.
+  const checkClosing = async () => {
+    setConfirmZero(false);
+    if (!isEdit || form.status !== 'Closed' || project?.status === 'Closed') {
+      save();
+      return;
+    }
+    setSaving(true);
+    let found;
+    try {
+      const contracts = await getAllPages(csrAPI.workOrders.getAll, { project: id });
+      found = { failed: false, titles: pendingDeliverables(contracts).map((d) => d.title) };
+    } catch {
+      found = { failed: true, titles: [] };
+    }
+    if (!found.failed && found.titles.length === 0) {
+      save();
+      return;
+    }
+    setSaving(false);
+    setClosing(found);
   };
 
   const save = async () => {
-    setConfirmZero(false);
+    setClosing(null);
     const payload = {
       name: form.name.trim(),
       funderId: Number(form.funderId),
@@ -683,8 +712,28 @@ export default function CSRProjectFormPage() {
           confirmLabel="Yes, save"
           cancelLabel="Change amount"
           destructive={false}
-          onConfirm={save}
+          onConfirm={checkClosing}
           onClose={() => setConfirmZero(false)}
+        />
+        <ConfirmDialog
+          open={closing !== null}
+          title={closing?.failed ? 'Close this grant?' : 'These are left. Close anyway?'}
+          message={closing?.failed
+            ? "Could not check whether any deliverables are still left. Nothing has been saved yet."
+            : (
+              <>
+                <p>Promised to the funder and not finished yet:</p>
+                <ul>{(closing?.titles || []).map((t, i) => <li key={`${i}-${t}`}>{t}</li>)}</ul>
+                <p>If one will not be done, mark it Not Delivered. Nothing has been saved yet.</p>
+              </>
+            )}
+          confirmLabel="Close anyway"
+          cancelLabel={closing?.failed ? 'Go back' : 'Go back and finish'}
+          onConfirm={save}
+          onClose={() => setClosing(null)}
+          onCancel={closing?.failed
+            ? undefined
+            : () => navigate(`/csr/${id}`, grantTabState(GRANT_TABS.contracts))}
         />
 
         <aside className="pform-rail" aria-label="Setup progress">

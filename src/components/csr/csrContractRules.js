@@ -38,6 +38,11 @@ export const deliverableProgress = (deliverables = []) => {
   };
 };
 
+// Promised work nobody has settled yet. Not Delivered is settled: staff said so.
+export const pendingDeliverables = (contracts = []) => (Array.isArray(contracts) ? contracts : [])
+  .flatMap((c) => c.deliverables || [])
+  .filter((d) => d.status !== 'Completed' && d.status !== 'Not Delivered');
+
 export const formatAmount = (value) =>
   value == null || value === '' || Number.isNaN(Number(value))
     ? '—'
