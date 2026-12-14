@@ -789,6 +789,17 @@ function REPModal({ open, onClose, onSave, editingREP }) {
     </Box>
   );
 
+  // False only when the assignment's project is loaded and lacks the city.
+  const assignmentCityInProject = (a) => {
+    const project = allTrials.find(t => String(t.id) === String(a.trialId));
+    const name = (a.city || '').trim().toLowerCase();
+    if (!project || !name) return true;
+    const state = (a.state || '').trim().toLowerCase();
+    return (project.assignedCities || []).some(c =>
+      (c.cityName || '').trim().toLowerCase() === name
+      && (!state || !c.state || c.state.trim().toLowerCase() === state));
+  };
+
   const canFillForm = isEditMode || cityInProject;
   const existingAssignments = editingREP?.cityAssignments || [];
 
@@ -996,6 +1007,12 @@ function REPModal({ open, onClose, onSave, editingREP }) {
                         <Typography sx={{ fontSize: '0.75rem', color: '#64748b' }}>
                           {a.state}{a.region ? ` · ${a.region}` : ''}
                         </Typography>
+                        {!assignmentCityInProject(editAssignmentId === a.id
+                          ? { ...a, city: editAssignmentData.city, state: editAssignmentData.state } : a) && (
+                          <Typography sx={{ fontSize: '0.75rem', color: '#92400e', mt: 0.5 }}>
+                            City not in project yet. Work orders offer it only once it is added to the project.
+                          </Typography>
+                        )}
                       </Box>
                       <Stack direction="row" spacing={0.5}>
                         <IconButton size="small"

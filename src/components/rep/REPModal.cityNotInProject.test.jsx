@@ -28,7 +28,7 @@ const trial = (...cities) => ({
 
 const REP = {
   id: 8, repName: 'Salience Foundation', contactName: 'R', phone: '9876543210', email: 'r@e.test',
-  cityAssignments: [{ id: 5, trialId: 1, trialType: 'IKF Season 6 Trials', trialSeason: 'Season 6', state: 'Jharkhand', city: 'Dumka' }],
+  cityAssignments: [{ id: 5, trialId: 1, trialType: 'IKF Season 6 Trials', trialSeason: 'Season 6', state: 'Jharkhand', city: 'Ranchi' }],
 };
 
 const NOTE = /Work orders offer Godda only once it is in the project/;
@@ -88,3 +88,31 @@ test('a city already in the project shows no note', async () => {
   expect(screen.queryByText('City not in project yet')).toBeNull();
   expect(screen.getByRole('button', { name: 'Save Assignment' })).toBeEnabled();
 }, 60000);
+
+const CARD_NOTE = 'City not in project yet. Work orders offer it only once it is added to the project.';
+const card = (city, state = 'Jharkhand') => ({
+  ...REP, cityAssignments: [{ ...REP.cityAssignments[0], city, state }],
+});
+
+test('a saved city the project lacks is marked on its card', async () => {
+  render(<REPModal open onClose={() => {}} onSave={() => {}} editingREP={card('Godda')} />);
+  expect(await screen.findByText(CARD_NOTE)).toBeInTheDocument();
+});
+
+test('a saved city the project has is not marked, whatever the case or spaces', async () => {
+  render(<REPModal open onClose={() => {}} onSave={() => {}} editingREP={card(' ranchi ', 'JHARKHAND')} />);
+  await waitFor(() => expect(trialsAPI.getAll).toHaveBeenCalled());
+  await screen.findByRole('button', { name: 'Assign New Trial' });
+  expect(screen.queryByText(CARD_NOTE)).toBeNull();
+});
+
+test('renaming the city with the pencil to one the project lacks marks it while typing', async () => {
+  render(<REPModal open onClose={() => {}} onSave={() => {}} editingREP={card('Ranchi')} />);
+  await waitFor(() => expect(trialsAPI.getAll).toHaveBeenCalled());
+  await userEvent.click((await screen.findAllByTestId('EditIcon'))[0]);
+  const city = screen.getByDisplayValue('Ranchi');
+  expect(screen.queryByText(CARD_NOTE)).toBeNull();
+  fireEvent.change(city, { target: { value: 'Godda' } });
+  expect(screen.getByText(CARD_NOTE)).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Save Changes' })).toBeEnabled();
+});
