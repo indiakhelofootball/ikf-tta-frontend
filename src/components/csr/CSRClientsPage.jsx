@@ -32,6 +32,7 @@ function OnboardModal({ open, projects, defaultProjectId = '', onClose, onSave, 
   const validate = () => {
     const next = {};
     if (!form.projectId) next.projectId = 'Pick a project';
+    if (!form.firstName.trim()) next.firstName = 'Required';
     if (!form.email.trim()) next.email = 'Required';
     else if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(form.email.trim())) next.email = 'Enter a valid email';
     if (!form.password || form.password.length < 8) next.password = 'At least 8 characters';
@@ -73,7 +74,10 @@ function OnboardModal({ open, projects, defaultProjectId = '', onClose, onSave, 
             ))}
           </TextField>
           <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
-            <TextField label="First Name" value={form.firstName} onChange={setField('firstName')} fullWidth />
+            <TextField
+              label="First Name" value={form.firstName} onChange={setField('firstName')} fullWidth
+              error={!!errors.firstName} helperText={errors.firstName}
+            />
             <TextField label="Last Name" value={form.lastName} onChange={setField('lastName')} fullWidth />
           </Stack>
           <TextField

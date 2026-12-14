@@ -80,6 +80,7 @@ test('after onboarding, the link, email and password are shown together to send'
   fireEvent.click(await screen.findByRole('button', { name: /Onboard Funder/ }));
   fireEvent.mouseDown(screen.getByLabelText('Project'));
   fireEvent.click(await screen.findByRole('option', { name: /Vardhman Steel/ }));
+  fireEvent.change(screen.getByLabelText('First Name'), { target: { value: 'Asha' } });
   fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'sanskriti@vs.com' } });
   fireEvent.change(screen.getByLabelText('Initial Password'), { target: { value: 'Start-Pass-2026' } });
   fireEvent.click(screen.getByRole('button', { name: 'Create Funder' }));
@@ -89,6 +90,20 @@ test('after onboarding, the link, email and password are shown together to send'
   expect(screen.getByLabelText('Password')).toHaveValue('Start-Pass-2026');
   fireEvent.click(screen.getByRole('button', { name: 'Copy all' }));
   await waitFor(() => expect(writeText).toHaveBeenCalledWith(expect.stringContaining('Password: Start-Pass-2026')));
+});
+
+test('a funder login is not created without a name', async () => {
+  csrAPI.projects.getAll.mockResolvedValue([{ id: 1, name: 'Football for All', clientName: 'Vardhman Steel' }]);
+  render(<CSRClientsPage />);
+  fireEvent.click(await screen.findByRole('button', { name: /Onboard Funder/ }));
+  fireEvent.mouseDown(screen.getByLabelText('Project'));
+  fireEvent.click(await screen.findByRole('option', { name: /Vardhman Steel/ }));
+  fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'sanskriti@vs.com' } });
+  fireEvent.change(screen.getByLabelText('Initial Password'), { target: { value: 'Start-Pass-2026' } });
+  fireEvent.change(screen.getByLabelText('First Name'), { target: { value: '   ' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Create Funder' }));
+  expect(await screen.findByText('Required')).toBeInTheDocument();
+  expect(csrAPI.clients.onboard).not.toHaveBeenCalled();
 });
 
 test('a funder whose grant has no portal link is told where to set one up', async () => {

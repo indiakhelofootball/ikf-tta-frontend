@@ -47,6 +47,7 @@ test('onboarding the first funder reloads Portal branding, which then shows the 
   expect(await screen.findByText('No branding for this grant yet')).toBeInTheDocument();
 
   fireEvent.click(screen.getByRole('button', { name: /Onboard Funder/ }));
+  fireEvent.change(screen.getByLabelText('First Name'), { target: { value: 'Asha' } });
   fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'sanskriti@vs.com' } });
   fireEvent.change(screen.getByLabelText('Initial Password'), { target: { value: 'Start-Pass-2026' } });
   fireEvent.click(screen.getByRole('button', { name: 'Create Funder' }));
@@ -66,6 +67,7 @@ test('a refused onboarding does not reload the branding', async () => {
   const loadsBefore = csrAPI.branding.getAll.mock.calls.length;
 
   fireEvent.click(screen.getByRole('button', { name: /Onboard Funder/ }));
+  fireEvent.change(screen.getByLabelText('First Name'), { target: { value: 'Asha' } });
   fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'sanskriti@vs.com' } });
   fireEvent.change(screen.getByLabelText('Initial Password'), { target: { value: 'Start-Pass-2026' } });
   fireEvent.click(screen.getByRole('button', { name: 'Create Funder' }));

@@ -175,6 +175,7 @@ describe('the Funder tab', () => {
     const options = screen.getAllByRole('option').map((o) => o.textContent);
     expect(options).toEqual(['BDSA — Khelo Girls 2026']);
     await userEvent.click(screen.getByRole('option', { name: 'BDSA — Khelo Girls 2026' }));
+    fireEvent.change(within(dialog).getByLabelText('First Name'), { target: { value: 'Asha' } });
     fireEvent.change(within(dialog).getByLabelText('Email'), { target: { value: 'new@bdsa.org' } });
     fireEvent.change(within(dialog).getByLabelText('Initial Password'), { target: { value: 'Fresh-Temp-2026' } });
     await userEvent.click(within(dialog).getByRole('button', { name: 'Create Funder' }));
