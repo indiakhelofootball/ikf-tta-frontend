@@ -757,6 +757,38 @@ function REPModal({ open, onClose, onSave, editingREP }) {
   // ── Computed ──
   const mouStatuses = ['Signed', 'Pending', 'Not Required'];
   const months = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+  const cityNotInProject = lookupCityObj && lookupStateObj && !cityInProject && lookupProject && (
+    <Box sx={{ p: 2.5, borderRadius: '12px', bgcolor: '#fffbeb', border: '1px solid #fde68a' }}>
+      <Typography sx={{ fontSize: '0.75rem', fontWeight: 700, color: '#92400e', textTransform: 'uppercase', letterSpacing: '0.06em', mb: 1 }}>
+        {isEditMode ? 'City not in project yet' : 'City not in project — add it first'}
+      </Typography>
+      {isEditMode && (
+        <Typography sx={{ fontSize: '0.78rem', color: '#92400e', mb: 1.5 }}>
+          You can save this assignment now. Work orders offer {lookupCityObj.name} only once it is in the project.
+        </Typography>
+      )}
+      <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 2, mb: 1.5 }}>
+        <Box>
+          <Typography variant="caption" sx={{ mb: 0.5, display: 'block', fontWeight: 500 }}>Month</Typography>
+          <TextField select fullWidth size="small" value={addCityMonth} onChange={(e) => setAddCityMonth(e.target.value)}>
+            <MenuItem value="">Select month</MenuItem>
+            {months.map(m => <MenuItem key={m} value={m}>{m}</MenuItem>)}
+          </TextField>
+        </Box>
+        <Box>
+          <Typography variant="caption" sx={{ mb: 0.5, display: 'block', fontWeight: 500 }}>Date</Typography>
+          <TextField fullWidth type="date" size="small" value={addCityDate} onChange={(e) => setAddCityDate(e.target.value)} />
+        </Box>
+      </Box>
+      <Button variant="contained" size="small" fullWidth
+        disabled={addCitySaving}
+        onClick={handleAddCityToProject}
+        sx={{ borderRadius: '8px', textTransform: 'none', fontWeight: 600, bgcolor: '#d97706', '&:hover': { bgcolor: '#b45309' } }}>
+        {addCitySaving ? 'Adding...' : `Add ${lookupCityObj?.name || 'city'} to project`}
+      </Button>
+    </Box>
+  );
+
   const canFillForm = isEditMode || cityInProject;
   const existingAssignments = editingREP?.cityAssignments || [];
 
@@ -908,32 +940,7 @@ function REPModal({ open, onClose, onSave, editingREP }) {
                   </Box>
                 )}
 
-                {lookupCityObj && lookupStateObj && !cityInProject && lookupProject && (
-                  <Box sx={{ p: 2.5, borderRadius: '12px', bgcolor: '#fffbeb', border: '1px solid #fde68a' }}>
-                    <Typography sx={{ fontSize: '0.75rem', fontWeight: 700, color: '#92400e', textTransform: 'uppercase', letterSpacing: '0.06em', mb: 1 }}>
-                      City not in project — add it first
-                    </Typography>
-                    <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 2, mb: 1.5 }}>
-                      <Box>
-                        <Typography variant="caption" sx={{ mb: 0.5, display: 'block', fontWeight: 500 }}>Month</Typography>
-                        <TextField select fullWidth size="small" value={addCityMonth} onChange={(e) => setAddCityMonth(e.target.value)}>
-                          <MenuItem value="">Select month</MenuItem>
-                          {months.map(m => <MenuItem key={m} value={m}>{m}</MenuItem>)}
-                        </TextField>
-                      </Box>
-                      <Box>
-                        <Typography variant="caption" sx={{ mb: 0.5, display: 'block', fontWeight: 500 }}>Date</Typography>
-                        <TextField fullWidth type="date" size="small" value={addCityDate} onChange={(e) => setAddCityDate(e.target.value)} />
-                      </Box>
-                    </Box>
-                    <Button variant="contained" size="small" fullWidth
-                      disabled={addCitySaving}
-                      onClick={handleAddCityToProject}
-                      sx={{ borderRadius: '8px', textTransform: 'none', fontWeight: 600, bgcolor: '#d97706', '&:hover': { bgcolor: '#b45309' } }}>
-                      {addCitySaving ? 'Adding...' : `Add ${lookupCityObj?.name || 'city'} to project`}
-                    </Button>
-                  </Box>
-                )}
+                {cityNotInProject}
               </Box>
 
               {/* Existing REP match banner */}
@@ -1076,7 +1083,10 @@ function REPModal({ open, onClose, onSave, editingREP }) {
                 <Box>
                   <Typography sx={labelSx}>Project</Typography>
                   <TextField select fullWidth size="small" value={lookupProject}
-                    onChange={(e) => setLookupProject(e.target.value)}>
+                    onChange={(e) => {
+                      setLookupProject(e.target.value);
+                      checkCityInProject(e.target.value, lookupStateObj, lookupCityObj);
+                    }}>
                     <MenuItem value="" disabled>Select project</MenuItem>
                     {allTrials.map(t => (
                       <MenuItem key={t.id} value={String(t.id)}>
@@ -1121,6 +1131,7 @@ function REPModal({ open, onClose, onSave, editingREP }) {
                     onChange={(_, val) => {
                       setLookupCityObj(val);
                       setAssignmentData(prev => ({ ...prev, city: val?.name || '' }));
+                      checkCityInProject(lookupProject, lookupStateObj, val);
                     }}
                     renderOption={(props, option) => {
                       const { key, ...otherProps } = props;
@@ -1136,6 +1147,8 @@ function REPModal({ open, onClose, onSave, editingREP }) {
                   />
                 </Box>
               </Box>
+
+              {cityNotInProject}
 
               {/* City-specific fields for new assignment */}
               {assignmentData.city && assignmentData.state && (
