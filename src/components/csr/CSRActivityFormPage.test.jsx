@@ -678,6 +678,87 @@ describe('D-019: the activity city comes from the grant', () => {
   });
 });
 
+// D-048 (12 Dec 2026): Admin may delete a type only deleted grants use. A
+// restored grant's activity still holds it; the list offers active types only.
+describe('D-048: a held activity type Admin has removed', () => {
+  const REMOVED = {
+    ...ACTIVITY, activityTypeId: 20, activityTypeName: 'Football Camp', activityTypeRemoved: true,
+  };
+  const typeNames = async () => {
+    await userEvent.click(screen.getByLabelText(/activity type/i));
+    const names = within(screen.getByRole('listbox')).getAllByRole('option').map((o) => o.textContent);
+    await userEvent.keyboard('{Escape}');
+    return names;
+  };
+
+  test('stays selected, marked removed in TTA, and an unchanged save sends the same id', async () => {
+    mockParams = { id: '5' };
+    csrAPI.activities.getById.mockResolvedValue(REMOVED);
+    csrAPI.activities.update.mockResolvedValue({});
+    render(<CSRActivityFormPage />);
+    await screen.findByDisplayValue('Bhilai Trial');
+
+    const type = screen.getByLabelText(/activity type/i);
+    await waitFor(() => expect(type).toHaveValue('Football Camp (removed in TTA)'));
+    await typesLoaded();
+    await userEvent.click(type);
+    expect(within(screen.getByRole('listbox')).getByRole('option', { name: 'Football Camp (removed in TTA)' }))
+      .toHaveAttribute('aria-selected', 'true');
+    await userEvent.keyboard('{Escape}');
+
+    await userEvent.click(screen.getByRole('button', { name: /save/i }));
+    await waitFor(() => expect(csrAPI.activities.update).toHaveBeenCalled());
+    expect(csrAPI.activities.update.mock.calls[0][1].activityTypeId).toBe(20);
+  });
+
+  test('a new activity is offered only the active types', async () => {
+    mockSearch = new URLSearchParams({ project: '11' });
+    render(<CSRActivityFormPage />);
+    await typesLoaded();
+    expect(await typeNames()).toEqual(['District Trial', 'Career Workshop']);
+  });
+
+  test('switching to an active type drops the removed one from the choices', async () => {
+    mockParams = { id: '5' };
+    csrAPI.activities.getById.mockResolvedValue(REMOVED);
+    render(<CSRActivityFormPage />);
+    await screen.findByDisplayValue('Bhilai Trial');
+    await typesLoaded();
+    expect(await typeNames()).toEqual(['District Trial', 'Career Workshop', 'Football Camp (removed in TTA)']);
+
+    await pick(/activity type/i, 'District Trial');
+    expect(await typeNames()).toEqual(['District Trial', 'Career Workshop']);
+  });
+
+  test('a held removed workshop type still shows the workshop fields', async () => {
+    mockParams = { id: '5' };
+    csrAPI.activities.getById.mockResolvedValue({
+      ...REMOVED, activityTypeName: 'Workshop Series', deliveryMode: 'Self',
+    });
+    render(<CSRActivityFormPage />);
+    await screen.findByDisplayValue('Bhilai Trial');
+
+    expect(await screen.findByLabelText(/^workshop$/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/delivered by/i)).toHaveValue('Self');
+    expect(screen.getByLabelText(/^partner$/i)).toBeInTheDocument();
+    expect(screen.queryByLabelText(/linked trial/i)).toBeNull();
+    expect(screen.getByLabelText(/activity type/i)).toHaveValue('Workshop Series (removed in TTA)');
+  });
+
+  test('an active type is not marked removed while the list is still loading', async () => {
+    mockParams = { id: '5' };
+    let resolveTypes;
+    csrAPI.activityTypes.getAll.mockReturnValue(new Promise((res) => { resolveTypes = res; }));
+    csrAPI.activities.getById.mockResolvedValue(ACTIVITY);
+    render(<CSRActivityFormPage />);
+    await screen.findByDisplayValue('Bhilai Trial');
+
+    expect(screen.getByLabelText(/activity type/i)).toHaveValue('');
+    resolveTypes(TYPES);
+    await waitFor(() => expect(screen.getByLabelText(/activity type/i)).toHaveValue('District Trial'));
+  });
+});
+
 // The form never said which grant it was filing under: the breadcrumb read
 // "Grant" on every create, because only an edit's record carried a name.
 describe('the form names the grant, TTA project and season it belongs to', () => {

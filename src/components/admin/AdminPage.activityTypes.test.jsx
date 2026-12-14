@@ -136,6 +136,30 @@ test('a type in use is refused by the server, the reason shows in the panel and 
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
 });
 
+// D-048 (12 Dec 2026): only a type live grants use is refused; one used only
+// by deleted grants is deleted.
+test('the help says a type on a live grant cannot be deleted and one on deleted grants only can', async () => {
+  await openCsrSection();
+  expect(within(typesPanel()).getByText(
+    /a type used on a live grant cannot be deleted, one used only by deleted grants can\.$/,
+  )).toBeInTheDocument();
+  expect(within(typesPanel()).queryByText(/an activity type in use cannot be deleted/)).toBeNull();
+});
+
+test('a type on live grants is refused with the server reason, and the type stays', async () => {
+  const reason = "This activity type is used by 3 activities on live grants, so it can't be deleted.";
+  csrAPI.activityTypes.delete.mockRejectedValue(
+    Object.assign(new Error(reason), { response: { status: 409, data: { detail: reason } } }),
+  );
+  await openCsrSection();
+  clickDelete('Camp');
+  await confirmDelete();
+
+  expect(await within(typesPanel()).findByText(reason)).toBeInTheDocument();
+  await waitFor(() => expect(csrAPI.activityTypes.getAll).toHaveBeenCalledTimes(2));
+  expect(within(typesPanel()).getByText('Camp')).toBeInTheDocument();
+});
+
 test('the row is not removed before the server has answered', async () => {
   let finish;
   csrAPI.activityTypes.delete.mockImplementation(() => new Promise((resolve) => { finish = resolve; }));

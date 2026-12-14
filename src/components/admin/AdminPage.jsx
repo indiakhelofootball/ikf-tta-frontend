@@ -878,7 +878,7 @@ export default function AdminPage() {
             />
             <OptionPanel
               title="Activity Types"
-              subtitle="The kinds of CSR activity (e.g. Trial, Workshop, Training Programme). Picked when adding an activity inside a CSR project. A name containing trial, workshop or training shows that kind's fields on the activity form. Added and edited only here; an activity type in use cannot be deleted."
+              subtitle="The kinds of CSR activity (e.g. Trial, Workshop, Training Programme). Picked when adding an activity inside a CSR project. A name containing trial, workshop or training shows that kind's fields on the activity form. Added and edited only here; a type used on a live grant cannot be deleted, one used only by deleted grants can."
               {...listProps('activityTypes')}
               onSave={handleActivityTypeSave}
               onDeleteRequest={(item) => { setTypeNotice(''); setTypeToDelete(item); }}

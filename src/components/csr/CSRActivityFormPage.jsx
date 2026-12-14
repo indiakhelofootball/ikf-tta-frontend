@@ -87,6 +87,7 @@ export default function CSRActivityFormPage() {
   const [errors, setErrors] = useState({});
   const [activity, setActivity] = useState(null);
   const [activityTypes, setActivityTypes] = useState([]);
+  const [typesLoaded, setTypesLoaded] = useState(false);
   const [trials, setTrials] = useState([]);
   // D-019: the cities the grant funds; an activity picks one of them.
   const [grantCities, setGrantCities] = useState([]);
@@ -155,7 +156,11 @@ export default function CSRActivityFormPage() {
   useEffect(() => {
     let active = true;
     getAllPages(csrAPI.activityTypes.getAll)
-      .then((data) => { if (active) setActivityTypes(Array.isArray(data) ? data : data?.results || []); })
+      .then((data) => {
+        if (!active) return;
+        setActivityTypes(Array.isArray(data) ? data : data?.results || []);
+        setTypesLoaded(true);
+      })
       .catch(() => { if (active) setActivityTypes([]); });
     return () => { active = false; };
   }, []);
@@ -216,6 +221,20 @@ export default function CSRActivityFormPage() {
     ? [...partners, { id: activity.partnerId, name: activity.partnerName || `#${activity.partnerId}` }]
     : partners;
 
+  // D-048: an activity on a restored grant can hold a type Admin has since
+  // deleted. It stays the pick, marked, until changed; a new activity never
+  // sees it. Before the list arrives only the record's own flag can say so.
+  const heldTypeId = activity?.activityTypeId ?? null;
+  const holdsRemovedType = heldTypeId !== null
+    && Number(form.activityTypeId) === Number(heldTypeId)
+    && (typesLoaded || Boolean(activity.activityTypeRemoved))
+    && !activityTypes.some((t) => t.id === Number(heldTypeId));
+  const typeOptions = holdsRemovedType
+    ? [...activityTypes, {
+      id: Number(heldTypeId), name: activity.activityTypeName || `#${heldTypeId}`, removed: true,
+    }]
+    : activityTypes;
+
   const setField = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
   const setValue = (k) => (value) => setForm((f) => ({ ...f, [k]: value }));
 
@@ -245,7 +264,7 @@ export default function CSRActivityFormPage() {
   // serializer validates these per-category -- a stale workshop id surviving
   // under a trial would submit clean and come back as a confusing 400.
   const handleTypeChange = (newId) => {
-    const newType = activityTypes.find((t) => t.id === Number(newId));
+    const newType = typeOptions.find((t) => t.id === Number(newId));
     const keep = new Set(KIND_FIELDS[kindOfTypeName(newType?.name)]);
     setForm((f) => {
       const next = { ...f, activityTypeId: newId };
@@ -328,8 +347,8 @@ export default function CSRActivityFormPage() {
     }
   };
 
-  const noTypes = activityTypes.length === 0;
-  const selectedType = activityTypes.find((t) => t.id === Number(form.activityTypeId));
+  const noTypes = typeOptions.length === 0;
+  const selectedType = typeOptions.find((t) => t.id === Number(form.activityTypeId));
   const kind = kindOfTypeName(selectedType?.name);
   const showField = (name) => KIND_FIELDS[kind].includes(name);
   // A picker on screen whose list has not arrived cannot be trusted to save.
@@ -357,8 +376,10 @@ export default function CSRActivityFormPage() {
     }]
     : programmes;
 
-  const typeChoices = activityTypes.map((t) => ({
-    id: t.id, label: t.name, hint: t.isMaster ? 'Master template' : undefined,
+  const typeChoices = typeOptions.map((t) => ({
+    id: t.id,
+    label: t.removed ? `${t.name} (removed in TTA)` : t.name,
+    hint: t.isMaster ? 'Master template' : undefined,
   }));
   const cityChoices = cityOptions.map((c) => ({
     id: c.id, label: c.state ? `${c.cityName}, ${c.state}` : c.cityName,
