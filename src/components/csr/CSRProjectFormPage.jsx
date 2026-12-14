@@ -9,6 +9,7 @@
 // come with them.
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
+import { Typography } from '@mui/material';
 
 import { csrAPI } from '../../services/api';
 import { getAllPages } from '../../services/allPages';
@@ -722,9 +723,11 @@ export default function CSRProjectFormPage() {
             ? "Could not check whether any deliverables are still left. Nothing has been saved yet."
             : (
               <>
-                <p>Promised to the funder and not finished yet:</p>
-                <ul>{(closing?.titles || []).map((t, i) => <li key={`${i}-${t}`}>{t}</li>)}</ul>
-                <p>If one will not be done, mark it Not Delivered. Nothing has been saved yet.</p>
+                <Typography variant="body2" gutterBottom>Promised to the funder and not finished yet:</Typography>
+                <ul className="csr-delete-list">{(closing?.titles || []).map((t, i) => <li key={`${i}-${t}`}>{t}</li>)}</ul>
+                <Typography variant="body2">
+                  If one will not be done, mark it Not Delivered. Nothing has been saved yet.
+                </Typography>
               </>
             )}
           confirmLabel="Close anyway"
