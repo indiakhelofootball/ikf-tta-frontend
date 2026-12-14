@@ -451,6 +451,66 @@ describe('D-019: the grant picks the cities it funds', () => {
     await waitFor(() => expect(csrAPI.projects.create).toHaveBeenCalled());
   });
 
+  describe('a saved linked grant that holds no cities', () => {
+    const NO_CITIES_LEFT = 'This grant has no cities left. Pick the cities it funds before saving.';
+
+    beforeEach(() => {
+      mockParams = { id: '11' };
+      csrAPI.projects.getById.mockResolvedValue({ ...GRANT, cities: [] });
+      csrAPI.grantCityOptions.mockResolvedValue(CITIES);
+    });
+
+    test('says so as the form opens, before any Save', async () => {
+      render(<CSRProjectFormPage />);
+      const warning = await screen.findByText(NO_CITIES_LEFT);
+      expect(warning).toHaveClass('pform-help', 'bad');
+      expect(csrAPI.projects.update).not.toHaveBeenCalled();
+    });
+
+    test('the warning goes once a city is ticked, and the save carries it', async () => {
+      csrAPI.projects.update.mockResolvedValue({ id: 11 });
+      render(<CSRProjectFormPage />);
+      await screen.findByText(NO_CITIES_LEFT);
+      await userEvent.click(screen.getByRole('checkbox', { name: 'Pune, MH' }));
+      expect(screen.queryByText(NO_CITIES_LEFT)).toBeNull();
+
+      await listsLoaded();
+      await userEvent.click(screen.getByRole('button', { name: /^save$/i }));
+      await waitFor(() => expect(csrAPI.projects.update).toHaveBeenCalled());
+      expect(csrAPI.projects.update.mock.calls[0][1].cityIds).toEqual([1]);
+    });
+
+    test('Save is still refused until a city is picked', async () => {
+      render(<CSRProjectFormPage />);
+      await screen.findByText(NO_CITIES_LEFT);
+      await listsLoaded();
+      await userEvent.click(screen.getByRole('button', { name: /^save$/i }));
+      expect(await screen.findByText('Pick the cities this grant funds.')).toBeInTheDocument();
+      expect(csrAPI.projects.update).not.toHaveBeenCalled();
+    });
+  });
+
+  test('a new grant linked to a project does not open with the no-cities warning', async () => {
+    csrAPI.grantCityOptions.mockResolvedValue(CITIES);
+    render(<CSRProjectFormPage />);
+    await listsLoaded();
+    await userEvent.selectOptions(screen.getByLabelText(/tta project/i), '7');
+    await screen.findByRole('checkbox', { name: 'Pune, MH' });
+    expect(screen.queryByText(/no cities left/i)).toBeNull();
+    expect(
+      screen.getByText('Only these cities are shown to the funder, and an activity picks its city from them.'),
+    ).not.toHaveClass('bad');
+  });
+
+  test('a saved grant that holds cities opens with no warning', async () => {
+    mockParams = { id: '11' };
+    csrAPI.projects.getById.mockResolvedValue({ ...GRANT, cities: [CITIES[1]] });
+    csrAPI.grantCityOptions.mockResolvedValue(CITIES);
+    render(<CSRProjectFormPage />);
+    await screen.findByRole('checkbox', { name: 'Wardha, MH' });
+    expect(screen.queryByText(/no cities left/i)).toBeNull();
+  });
+
   test('editing loads the cities already held as ticked', async () => {
     mockParams = { id: '11' };
     csrAPI.projects.getById.mockResolvedValue({ ...GRANT, cities: [CITIES[1]] });

@@ -169,7 +169,7 @@ const trialDates = (t) => {
 // the screen reads funder, then description, then these. Fetched when the
 // Overview is shown rather than with the rest of the grant, so a failure here
 // cannot hide the grant, and is stated as a failure rather than as "no trials".
-function GrantTrials({ project }) {
+function GrantTrials({ project, editable }) {
   const linked = Boolean(project.projectRefId);
   const [state, setState] = useState({ status: linked ? 'loading' : 'idle', trials: [] });
 
@@ -209,7 +209,7 @@ function GrantTrials({ project }) {
             ? `Cities this grant funds: ${project.cities.map((c) => (
               (project.staleCityIds || []).includes(c.id) ? `${c.cityName} ${STALE_CITY_NOTE}` : c.cityName
             )).join(', ')}`
-            : 'No cities recorded for this grant.'}
+            : `No cities recorded for this grant.${editable ? ' Pick the cities on Edit grant.' : ''}`}
         </p>
       )}
 
@@ -910,7 +910,7 @@ export default function CSRProjectDetailPage() {
 
       {tab === 0 && (
         <CSRProjectDetailView project={project}>
-          <GrantTrials project={project} />
+          <GrantTrials project={project} editable={editable} />
         </CSRProjectDetailView>
       )}
 

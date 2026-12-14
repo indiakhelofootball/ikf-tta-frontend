@@ -27,10 +27,11 @@ jest.mock('../../services/api', () => ({
   },
 }));
 
+let mockCanEdit = false;
 jest.mock('../../auth/useGrants', () => ({
   __esModule: true,
   default: () => ({
-    isSuper: false, canView: (m) => m === 'csr', canEdit: () => false, permsLoading: false,
+    isSuper: false, canView: (m) => m === 'csr', canEdit: () => mockCanEdit, permsLoading: false,
   }),
 }));
 
@@ -67,6 +68,7 @@ const TRIAL = {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockCanEdit = false;
   csrAPI.projects.getById.mockResolvedValue(GRANT);
   csrAPI.activities.getAll.mockResolvedValue([]);
   csrAPI.reports.getAll.mockResolvedValue([]);
@@ -177,10 +179,27 @@ test('D-022: a held city that left the project or season in TTA is marked', asyn
   )).toBeInTheDocument();
 });
 
-test('D-019: a linked grant with no cities says none are recorded', async () => {
+test('D-019: a linked grant with no cities says None to a viewer, with nothing to do about it', async () => {
   render(<CSRProjectDetailPage />);
   expect(await screen.findByText('No cities recorded for this grant.')).toBeInTheDocument();
-  expect(screen.queryByText(/Edit the grant to pick/)).not.toBeInTheDocument();
+  expect(screen.queryByText(/Pick the cities/)).not.toBeInTheDocument();
+});
+
+test('D-019: a linked grant with no cities tells an editor where to pick them', async () => {
+  mockCanEdit = true;
+  csrAPI.projects.getById.mockResolvedValue({ ...GRANT, cities: [] });
+  render(<CSRProjectDetailPage />);
+  expect(await screen.findByText('No cities recorded for this grant. Pick the cities on Edit grant.'))
+    .toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Edit grant' })).toBeInTheDocument();
+});
+
+test('D-019: an unlinked grant has no cities line at all', async () => {
+  mockCanEdit = true;
+  csrAPI.projects.getById.mockResolvedValue({ ...GRANT, projectRefId: null, ttaProjectName: '' });
+  render(<CSRProjectDetailPage />);
+  await screen.findByText('Link this grant to a TTA project to list its trials');
+  expect(screen.queryByText(/Cities this grant funds/)).not.toBeInTheDocument();
 });
 
 test.each([

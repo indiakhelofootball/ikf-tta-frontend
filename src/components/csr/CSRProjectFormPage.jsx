@@ -55,6 +55,7 @@ const endsBeforeStart = (f) => f.startDate !== '' && f.endDate !== '' && f.endDa
 // refused. An already-saved ₹0 was confirmed once and is not asked again.
 const needsZeroConfirm = (amount, saved) => Number(amount) === 0 && Number(saved) !== 0;
 const NO_CITIES = [];
+const NO_CITIES_LEFT = 'This grant has no cities left. Pick the cities it funds before saving.';
 
 export default function CSRProjectFormPage() {
   const { id } = useParams();
@@ -169,6 +170,10 @@ export default function CSRProjectFormPage() {
     && String(form.projectRefId) === String(project.projectRefId ?? '')
     && form.season === (project.season || '');
   const heldCities = storedIdentity && project.cities ? project.cities : NO_CITIES;
+  // A saved linked grant can lose its last city in TTA; Save would refuse it, so
+  // the edit says so on open instead of only after Save.
+  const noCitiesLeft = storedIdentity && form.projectRefId !== ''
+    && heldCities.length === 0 && form.cityIds.length === 0;
   const setStartDate = (e) => {
     const { value } = e.target;
     setForm((f) => ({
@@ -653,7 +658,7 @@ export default function CSRProjectFormPage() {
                   if (cityIds.length) setErrors((e) => ({ ...e, cityIds: undefined }));
                 }}
                 onOptions={onCityOptions}
-                error={errors.cityIds}
+                error={errors.cityIds || (noCitiesLeft ? NO_CITIES_LEFT : undefined)}
                 held={heldCities}
                 staleIds={project?.staleCityIds || NO_CITIES}
               />
