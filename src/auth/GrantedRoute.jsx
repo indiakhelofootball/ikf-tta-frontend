@@ -59,6 +59,8 @@ const GrantedRoute = ({ children, module, anyOf, edit = false, denied = null, vi
   // Grants fetch failed (offline, pre-backfill server) — preserve the legacy
   // role behavior so admins are never locked out by a missing /permissions/me.
   if (fallbackRoles.includes(user.role)) return children;
+  // A funder never loads grants, so having none is the answer, not a failure.
+  if (user.role === ROLES.CSR_CLIENT) return <Navigate to="/unauthorized" replace />;
   // Unknown access is not a refusal: /unauthorized here told people their access
   // was gone (W02-F2). The layout's banner says why and offers Retry.
   return (

@@ -124,21 +124,13 @@ describe('#9b — GrantedRoute shows a loading state instead of a blank screen',
   });
 
   test('the deliberate legacy-role fallback is untouched — admins are not locked out', () => {
-    // Asserted as structure, not as a one-line ternary: prettier is entitled to
-    // split this across lines and to wrap the JSX branch in parentheses, and
-    // neither changes who gets let in. What must hold is that the condition is
-    // the fallbackRoles membership test, and that passing it yields `children`
-    // while failing it yields the /unauthorized redirect — in that order.
-    const ternary = grantedSrc.match(
-      /returnfallbackRoles\.includes\(user\.role\)\?(.{0,200}?);/
-    );
-    expect(ternary).not.toBeNull();
-    const branches = ternary[1];
-    const iChildren = branches.indexOf('children');
-    const iRedirect = branches.indexOf('<Navigateto="/unauthorized"replace/>');
-    expect(iChildren).toBeGreaterThan(-1);
-    expect(iRedirect).toBeGreaterThan(-1);
-    expect(iChildren).toBeLessThan(iRedirect);
+    // After a failed grants fetch the fallback roles get the page first, then a
+    // funder is refused, and everyone else waits instead of being told they have
+    // no access (W02-F2). accessLoadFailed.test.jsx renders all three.
+    const iFallback = grantedSrc.indexOf('if(fallbackRoles.includes(user.role))returnchildren;');
+    const iFunder = grantedSrc.indexOf('if(user.role===ROLES.CSR_CLIENT)return<Navigateto="/unauthorized"replace/>;');
+    expect(iFallback).toBeGreaterThan(-1);
+    expect(iFunder).toBeGreaterThan(iFallback);
     expect(wires(grantedSrc, 'fallbackRoles = [ROLES.SUPER_ADMIN, ROLES.ADMIN]')).toBe(true);
   });
 

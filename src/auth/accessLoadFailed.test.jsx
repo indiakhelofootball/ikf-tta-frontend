@@ -65,9 +65,9 @@ test('an admin keeps the page when the load fails, as before, and is told', asyn
   expect(screen.getByText(BANNER)).toBeInTheDocument();
 });
 
-test('a funder never loads grants, so never sees the banner', async () => {
+test('a funder on a staff page is refused at once, with no banner', async () => {
   open('CSR_CLIENT');
-  await screen.findByText('This page opens once your access has loaded.');
+  expect(await screen.findByText('redirect:/unauthorized')).toBeInTheDocument();
   expect(permissionsAPI.getMine).not.toHaveBeenCalled();
   expect(screen.queryByText(BANNER)).toBeNull();
 });
