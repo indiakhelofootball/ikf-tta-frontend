@@ -94,7 +94,7 @@ function ProjectDashboard() {
 
   // Add city form
   const [addFormOpen, setAddFormOpen] = useState(false);
-  const [addForm, setAddForm] = useState({ state: null, city: null, region: '', month: 'July', date: `${new Date().getFullYear()}-07-10`, availableCities: [] });
+  const [addForm, setAddForm] = useState({ state: null, city: null, region: '', month: '', date: '', availableCities: [] });
   const [addSaving, setAddSaving] = useState(false);
 
   // Bulk add dialog
@@ -247,11 +247,11 @@ function ProjectDashboard() {
       const data = await trialsAPI.addCity(id, {
         code, state: stateName, cityName, region: cityName,
         tentativeMonth: addForm.month,
-        tentativeDate: addForm.date || `${new Date().getFullYear()}-07-10`,
+        tentativeDate: addForm.date || null,
         confirmed: false,
       });
       setTrial(data.trial);
-      setAddForm({ state: null, city: null, region: '', month: 'July', date: `${new Date().getFullYear()}-07-10`, availableCities: [] });
+      setAddForm({ state: null, city: null, region: '', month: '', date: '', availableCities: [] });
       setAddFormOpen(false);
       showToast(`${cityName} added`);
     } catch (err) {
@@ -329,7 +329,6 @@ function ProjectDashboard() {
     const existingCities = trial.assignedCities || [];
     const toAdd = [];
     let skipped = 0;
-    const year = new Date().getFullYear();
 
     for (const row of valid) {
       const stateName = row.state.name;
@@ -342,18 +341,10 @@ function ProjectDashboard() {
       if (isDup) { skipped++; continue; }
       const code = makeCityCode(stateName, cityName, [...existingCities, ...toAdd]);
 
-      let tentativeDate;
-      if (row.date) {
-        tentativeDate = row.date;
-      } else if (row.month) {
-        const idx = MONTHS.indexOf(row.month);
-        tentativeDate = `${year}-${String(idx + 1).padStart(2, '0')}-10`;
-      } else {
-        tentativeDate = `${year}-07-10`;
-      }
-      const tentativeMonth = row.month || 'July';
-
-      toAdd.push({ code, state: stateName, cityName, region: cityName, tentativeMonth, tentativeDate, confirmed: false });
+      toAdd.push({
+        code, state: stateName, cityName, region: cityName,
+        tentativeMonth: row.month, tentativeDate: row.date || null, confirmed: false,
+      });
     }
 
     try {
@@ -1043,7 +1034,7 @@ function ProjectDashboard() {
           <Box>
             <Typography sx={{ fontWeight: 700, fontSize: '1.1rem', color: '#1e293b' }}>Bulk Add Cities</Typography>
             <Typography sx={{ fontSize: '0.8rem', color: '#6e6e73', mt: 0.25 }}>
-              {bulkRows.length} rows · blank rows skipped · state & city required · no date = 10 July default
+              {bulkRows.length} rows · blank rows skipped · state & city required · date optional
             </Typography>
           </Box>
           <IconButton onClick={() => setBulkOpen(false)} disabled={bulkSaving} size="small">

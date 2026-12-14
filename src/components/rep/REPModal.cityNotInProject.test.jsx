@@ -78,7 +78,7 @@ test('"Add Godda to project" adds the city and clears the note', async () => {
   await userEvent.click(screen.getByRole('button', { name: 'Add Godda to project' }));
   await waitFor(() => expect(screen.queryByText(NOTE)).toBeNull());
   expect(trialsAPI.addCity).toHaveBeenCalledWith(
-    1, expect.objectContaining({ cityName: 'Godda', state: 'Jharkhand' }),
+    1, expect.objectContaining({ cityName: 'Godda', state: 'Jharkhand', tentativeMonth: null, tentativeDate: null }),
   );
   expect(repAPI.addAssignment).not.toHaveBeenCalled();
 }, 60000);

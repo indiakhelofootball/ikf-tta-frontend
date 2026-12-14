@@ -294,8 +294,8 @@ function REPModal({ open, onClose, onSave, editingREP }) {
     setExistingRep(null);
     setRepNameSearchDone(false);
     setCityInProject(false);
-    setAddCityMonth('July');
-    setAddCityDate(`${new Date().getFullYear()}-07-10`);
+    setAddCityMonth('');
+    setAddCityDate('');
     setEditAssignmentId(null);
     setAddingNewAssignment(false);
   }, [open, editingREP, loadStoredLogo, cancelStoredLogo]);
