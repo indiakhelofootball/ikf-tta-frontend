@@ -60,10 +60,15 @@ export const AuthProvider = ({ children }) => {
   // Per-user module grants (from the backend) — drives grant-aware UI like the sidebar.
   const [perms, setPerms] = useState(null);
   const [permsSettled, setPermsSettled] = useState(false);
+  // Bumped by retryPerms() to run the grants fetch again after a failure.
+  const [permsAttempt, setPermsAttempt] = useState(0);
   // Derived, not effect-set: true from the instant a user exists until the
   // grants fetch settles, so guards never see a stale "not loading" window.
   // perms === null after settling means the fetch failed.
   const permsLoading = !!user?.email && !permsSettled;
+  // External funders never fetch grants, so null is their normal state.
+  const permsFailed = !!user?.email && permsSettled && perms === null && !isExternalRole(user?.role);
+  const retryPerms = () => setPermsAttempt((n) => n + 1);
   const navigate = useNavigate();
   // Set at login, consumed once the grants land — grants arrive asynchronously,
   // so the landing decision cannot be made inside login() itself.
@@ -113,7 +118,7 @@ export const AuthProvider = ({ children }) => {
       setPermsSettled(false);
     }
     return () => { active = false; };
-  }, [user?.email, userRole]);
+  }, [user?.email, userRole, permsAttempt]);
 
   // Landing page for a freshly logged-in user. Only runs once per login (the
   // ref is cleared on consumption, so a later focus-refetch of the grants can
@@ -422,6 +427,8 @@ export const AuthProvider = ({ children }) => {
         user,
         perms, // { isSuperAdmin, grants: { module: { can_view, can_edit } } }
         permsLoading,
+        permsFailed,
+        retryPerms,
         isAuthenticated: !!user,
         loading,
         login,

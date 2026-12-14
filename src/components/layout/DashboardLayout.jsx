@@ -4,6 +4,7 @@ import { Outlet, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { IconButton, Avatar, Menu, MenuItem, Divider, ListItemIcon } from "@mui/material";
 import { Logout, Person } from "@mui/icons-material";
 import Sidebar from "./Sidebar";
+import AccessLoadFailed from "../../auth/AccessLoadFailed";
 import { useAuth } from "../../auth/AuthContext";
 import { ROLES } from "../../auth/roles";
 import { expiredSessionLoginPath } from "../../auth/loginDoor";
@@ -283,6 +284,7 @@ export default function DashboardLayout({ sidebar: SidebarComponent = Sidebar })
 
         {/* Page Content */}
         <div className="dashboard-page">
+          <AccessLoadFailed />
           <Outlet />
         </div>
       </div>

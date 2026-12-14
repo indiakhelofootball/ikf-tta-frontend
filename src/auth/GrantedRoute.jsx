@@ -58,9 +58,16 @@ const GrantedRoute = ({ children, module, anyOf, edit = false, denied = null, vi
 
   // Grants fetch failed (offline, pre-backfill server) — preserve the legacy
   // role behavior so admins are never locked out by a missing /permissions/me.
-  return fallbackRoles.includes(user.role)
-    ? children
-    : <Navigate to="/unauthorized" replace />;
+  if (fallbackRoles.includes(user.role)) return children;
+  // Unknown access is not a refusal: /unauthorized here told people their access
+  // was gone (W02-F2). The layout's banner says why and offers Retry.
+  return (
+    <Box sx={{ p: 3 }}>
+      <Typography sx={{ fontSize: '0.9rem', color: 'text.secondary' }}>
+        This page opens once your access has loaded.
+      </Typography>
+    </Box>
+  );
 };
 
 export default GrantedRoute;
