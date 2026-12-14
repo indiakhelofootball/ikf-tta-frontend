@@ -23,6 +23,8 @@ import {
 function TrialDeleteDialog({ open, onClose, trial, onConfirmDelete }) {
   const [confirmText, setConfirmText] = useState('');
   const [error, setError] = useState('');
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
 
   if (!trial) return null;
 
@@ -31,24 +33,33 @@ function TrialDeleteDialog({ open, onClose, trial, onConfirmDelete }) {
   const handleClose = () => {
     setConfirmText('');
     setError('');
+    setDeleteError('');
     onClose();
   };
 
-  const handleConfirm = () => {
+  const handleConfirm = async () => {
     if (confirmText.trim() !== 'DELETE') {
       setError('Please type "DELETE" exactly to confirm');
       return;
     }
-    setConfirmText('');
     setError('');
-    onConfirmDelete(trial);
+    setDeleteError('');
+    setDeleting(true);
+    try {
+      await onConfirmDelete(trial);
+      setConfirmText('');
+    } catch (err) {
+      setDeleteError(err?.message || 'Could not delete this trial. Try again.');
+    } finally {
+      setDeleting(false);
+    }
   };
 
   return (
-    <Dialog open={open} onClose={handleClose} maxWidth="sm" fullWidth>
+    <Dialog open={open} onClose={deleting ? undefined : handleClose} maxWidth="sm" fullWidth>
       <DialogTitle sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <Typography variant="h6" fontWeight={600}>Delete Trial?</Typography>
-        <IconButton onClick={handleClose} size="small" aria-label="Close">
+        <IconButton onClick={handleClose} size="small" aria-label="Close" disabled={deleting}>
           <CloseIcon />
         </IconButton>
       </DialogTitle>
@@ -102,16 +113,22 @@ function TrialDeleteDialog({ open, onClose, trial, onConfirmDelete }) {
           helperText={error || 'Type the word DELETE in uppercase'}
           sx={{ mt: 1 }}
         />
+
+        {deleteError && (
+          <Alert severity="error" sx={{ mt: 3 }}>
+            {deleteError}
+          </Alert>
+        )}
       </DialogContent>
 
       <DialogActions sx={{ px: 3, pb: 3 }}>
-        <Button onClick={handleClose}>Cancel</Button>
+        <Button onClick={handleClose} disabled={deleting}>Cancel</Button>
         <Button
           variant="contained"
           color="error"
           startIcon={<DeleteIcon />}
           onClick={handleConfirm}
-          disabled={confirmText.trim() !== 'DELETE'}
+          disabled={deleting || confirmText.trim() !== 'DELETE'}
         >
           Delete Trial
         </Button>

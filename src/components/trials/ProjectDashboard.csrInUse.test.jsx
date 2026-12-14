@@ -110,6 +110,59 @@ test('any other failure is still reported, with no CSR question', async () => {
   expect(trialsAPI.removeCity).toHaveBeenCalledTimes(1);
 });
 
+const askToDeleteProject = async () => {
+  render(<ProjectDashboard />);
+  fireEvent.click(await screen.findByRole('button', { name: /delete/i }, SLOW));
+  const ask = await screen.findByRole('dialog', { name: /Delete Trial\?/ });
+  fireEvent.change(within(ask).getByPlaceholderText('DELETE'), { target: { value: 'DELETE' } });
+  fireEvent.click(within(ask).getByRole('button', { name: 'Delete Trial' }));
+  return ask;
+};
+
+test('a project delete that fails for another reason says why in the dialog, which stays usable', async () => {
+  const err = new Error('This trial has payment requests against it.');
+  err.response = { status: 400, data: { detail: err.message } };
+  trialsAPI.delete.mockRejectedValueOnce(err).mockResolvedValueOnce({});
+  const ask = await askToDeleteProject();
+
+  expect(await within(ask).findByText(err.message)).toBeInTheDocument();
+  expect(screen.getByRole('dialog', { name: /Delete Trial\?/ })).toBe(ask);
+  expect(within(ask).getByRole('button', { name: 'Delete Trial' })).toBeEnabled();
+  expect(within(ask).getByRole('button', { name: 'Cancel' })).toBeEnabled();
+  expect(screen.queryByRole('dialog', { name: 'Used in CSR' })).not.toBeInTheDocument();
+  expect(mockNavigate).not.toHaveBeenCalled();
+
+  fireEvent.click(within(ask).getByRole('button', { name: 'Delete Trial' }));
+  await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('/trials'));
+  expect(trialsAPI.delete).toHaveBeenCalledTimes(2);
+  expect(trialsAPI.delete).toHaveBeenLastCalledWith(7, { confirmCsr: false });
+});
+
+test('a failed project delete with no message from the server still says it failed', async () => {
+  trialsAPI.delete.mockRejectedValueOnce(new Error(''));
+  const ask = await askToDeleteProject();
+
+  expect(await within(ask).findByText('Could not delete this trial. Try again.')).toBeInTheDocument();
+  expect(within(ask).getByRole('button', { name: 'Delete Trial' })).toBeEnabled();
+});
+
+test('a project CSR uses closes the delete dialog for the CSR question, as before', async () => {
+  trialsAPI.delete.mockRejectedValueOnce(csrInUse());
+  await askToDeleteProject();
+
+  const csr = await screen.findByRole('dialog', { name: 'Used in CSR' });
+  expect(within(csr).getByText(DETAIL)).toBeInTheDocument();
+  await waitFor(() => expect(screen.queryByRole('dialog', { name: /Delete Trial\?/ })).not.toBeInTheDocument());
+
+  fireEvent.click(within(csr).getByRole('button', { name: 'Cancel' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  fireEvent.click(screen.getByRole('button', { name: /delete/i }));
+  const again = await screen.findByRole('dialog', { name: /Delete Trial\?/ });
+  expect(within(again).getByPlaceholderText('DELETE')).toHaveValue('');
+  expect(within(again).getByRole('button', { name: 'Delete Trial' })).toBeDisabled();
+  expect(trialsAPI.delete).toHaveBeenCalledTimes(1);
+});
+
 test('deleting the project asks the same way and resends with confirmCsr', async () => {
   trialsAPI.delete.mockRejectedValueOnce(csrInUse()).mockResolvedValueOnce({});
   render(<ProjectDashboard />);
