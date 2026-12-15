@@ -65,12 +65,12 @@ describe('date passed: Planned and the last day is before today', () => {
   });
 });
 
-test('default status: a future start is Planned; today, the past or no date is Completed', () => {
+test('default status: no date or a future start is Planned; today or the past is Completed', () => {
   const today = '2026-10-12';
   expect(defaultStatusFor('2026-10-13', today)).toBe('Planned');
   expect(defaultStatusFor('2026-10-12', today)).toBe('Completed');
   expect(defaultStatusFor('2026-10-11', today)).toBe('Completed');
-  expect(defaultStatusFor('', today)).toBe('Completed');
+  expect(defaultStatusFor('', today)).toBe('Planned');
 });
 
 test('the activity form line', () => {

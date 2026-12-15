@@ -168,3 +168,27 @@ test('a trial named after its own code shows the project name, not the code twic
   expect(await screen.findAllByText('TRI-S6-001')).toHaveLength(1);
   expect(screen.getByText('Kota Finals')).toBeInTheDocument();
 });
+
+// Owner, 15 Dec 2026: deliverable numbers stay typed by hand, and the tab shows
+// what the grant has recorded beside them, so a mismatch is visible.
+test('the deliverables tab shows the activities and athletes the grant has recorded', async () => {
+  mockTab = 4;
+  csrAPI.activities.getAll.mockResolvedValue([
+    { id: 1, title: 'A', status: 'Completed' }, { id: 2, title: 'B', status: 'Planned' },
+    { id: 3, title: 'C', status: 'Completed' },
+  ]);
+  csrAPI.athletes.getAll.mockResolvedValue([{ id: 1, fullName: 'Asha' }]);
+  render(<CSRProjectDetailPage />);
+  expect(await screen.findByText(
+    'Recorded on this grant so far: 3 activities (2 completed) and 1 athlete. Deliverable numbers are typed by hand, so check them against these.',
+  )).toBeInTheDocument();
+});
+
+test('the recorded line is left out when the activities could not be read, rather than showing 0', async () => {
+  mockTab = 4;
+  csrAPI.activities.getAll.mockRejectedValue(new Error('down'));
+  render(<CSRProjectDetailPage />);
+  expect(await screen.findByText(/A deliverable is anything promised to the funder/)).toBeInTheDocument();
+  await screen.findByRole('tab', { name: 'Activities' });
+  expect(screen.queryByText(/Recorded on this grant so far/)).toBeNull();
+});

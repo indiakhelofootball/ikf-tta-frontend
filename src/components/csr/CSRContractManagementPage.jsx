@@ -27,10 +27,14 @@ const DELIVERABLE_FIELDS = [
   'title', 'description', 'targetCount', 'completedCount', 'dueDate', 'status', 'workOrderId',
 ];
 
+const countOf = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+
 // `startWith` ('contract' | 'deliverable') opens that form once the list is in,
-// for the grant page's "These are left" buttons.
+// for the grant page's "These are left" buttons. `evidence` is what the grant
+// has recorded, shown beside the hand-typed deliverable numbers (owner, 15 Dec
+// 2026); null when either list failed to load, so a wrong count is never shown.
 export default function CSRContractManagementPage({
-  projectId, startWith = null, onStarted, onContractsLoaded,
+  projectId, startWith = null, onStarted, onContractsLoaded, evidence = null,
 }) {
   const { canEdit } = useGrants();
   const editable = canEdit('csr');
@@ -241,6 +245,13 @@ export default function CSRContractManagementPage({
       <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
         A deliverable is anything promised to the funder, for example 50 players trained or 4 workshops.
       </Typography>
+      {evidence && (
+        <Typography variant="body2" sx={{ mb: 2 }}>
+          Recorded on this grant so far: {countOf(evidence.activities, 'activity', 'activities')}
+          {' '}({evidence.completed} completed) and {countOf(evidence.athletes, 'athlete', 'athletes')}.
+          {' '}Deliverable numbers are typed by hand, so check them against these.
+        </Typography>
+      )}
 
       <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} sx={{ mb: 2 }}>
         <TextField

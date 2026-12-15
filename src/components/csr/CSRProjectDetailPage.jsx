@@ -1291,6 +1291,11 @@ export default function CSRProjectDetailPage() {
         <CSRContractManagementPage
           projectId={id} startWith={contractStart}
           onStarted={clearContractStart} onContractsLoaded={setContracts}
+          evidence={listFailed.activities || listFailed.athletes ? null : {
+            activities: activities.length,
+            completed: activities.filter((a) => a.status === 'Completed').length,
+            athletes: athletes.length,
+          }}
         />
       )}
 

@@ -40,10 +40,11 @@ export function isDatePassed({ status, startDate, endDate }, today) {
   return status === 'Planned' && Boolean(last) && last < today;
 }
 
-// The status a new activity starts on until the user picks one: a future
-// start is Planned; today, the past, or no date is Completed.
+// The status a new activity starts on until the user picks one: no date or a
+// future start is Planned; a start of today or earlier is Completed. Owner,
+// 15 Dec 2026: an activity with no date is Planned, not delivered.
 export function defaultStatusFor(startDate, today) {
-  return startDate && startDate > today ? 'Planned' : 'Completed';
+  return !startDate || startDate > today ? 'Planned' : 'Completed';
 }
 
 // The line beside Save on the activity form, read from what is on the form.

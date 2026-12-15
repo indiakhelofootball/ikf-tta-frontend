@@ -13,8 +13,6 @@ import { getAllPages } from '../../services/allPages';
 import ActivityPhotos from './ActivityPhotos';
 import CSRCombobox from './CSRCombobox';
 import { activityFormFunderLine, defaultStatusFor, localToday } from './activityVisibility';
-import useFreshConfigList from './useFreshConfigList';
-import ConfigListHelp from './ConfigListHelp';
 import { GRANT_TABS, grantTabState } from './grantTabs';
 import '../../styles/csrDesign.css';
 
@@ -28,40 +26,26 @@ const DELIVERY_MODES = [
   { value: 'Partner', label: 'Partner — delivered by a partner' },
 ];
 
-// The activity type's own name says what kind of activity this is (26 Aug
-// review, item N1: every field showed regardless of type, which read as a
-// pile of unrelated dropdowns). Keying off the name rather than adding a
-// separate "kind" column means no catalog migration is needed.
+// The activity type's own name says whether this is a trial (26 Aug review,
+// item N1). Owner, 15 Dec 2026: Activity Type is the only "what kind" field, so
+// the Workshop and Training Programme pickers are gone from this form. An
+// activity that already holds one keeps it: the form loads it and sends it
+// back unchanged, and the server accepts a value the row already has.
 function kindOfTypeName(name) {
-  const n = (name || '').toLowerCase();
-  if (n.includes('trial')) return 'trial';
-  if (n.includes('workshop')) return 'workshop';
-  if (n.includes('training')) return 'training';
-  return 'generic';
+  return (name || '').toLowerCase().includes('trial') ? 'trial' : 'generic';
 }
 
-// Which of the five category fields apply to each kind. Delivered By and
-// Partner stay on both 'workshop' and 'generic' -- a partner can run either,
-// and an activity whose type doesn't match a known keyword shouldn't lose
-// the field outright.
+// Which category fields apply to each kind. A partner can run any activity
+// that is not a trial.
 const KIND_FIELDS = {
   trial: ['linkedTrialId'],
-  workshop: ['workshopId', 'deliveryMode', 'partnerId'],
-  // Training carries Self/Partner too. 26 Aug, 15:39-15:47, immediately after
-  // listing a training programme's own fields: «उसके बाद जो होगा partner कौन है
-  // इसका? self है या कौन है?» — "after that, who is its partner? Is it self or
-  // who?" The first cut of this cascade gave the pair to workshop only, which
-  // made a partner-delivered training impossible to record at all.
-  training: ['trainingProgrammeId', 'deliveryMode', 'partnerId'],
   generic: ['deliveryMode', 'partnerId'],
 };
-const ALL_KIND_FIELDS = [
-  'linkedTrialId', 'workshopId', 'trainingProgrammeId', 'deliveryMode', 'partnerId',
-];
+const ALL_KIND_FIELDS = ['linkedTrialId', 'deliveryMode', 'partnerId'];
 
 const EMPTY = {
   title: '', description: '', activityTypeId: '', startDate: '', endDate: '',
-  location: '', status: 'Completed', linkedTrialId: '', trialCityId: '',
+  location: '', status: 'Planned', linkedTrialId: '', trialCityId: '',
   workshopId: '', trainingProgrammeId: '', partnerId: '',
   deliveryMode: '',
   visibleToClient: true,
@@ -207,12 +191,6 @@ export default function CSRActivityFormPage() {
     return () => { active = false; };
   }, []);
 
-  // D-044: workshops and training programmes are one list, Programmes & Workshops.
-  const programmeList = useFreshConfigList('training_programme');
-  const workshopList = programmeList;
-  const workshops = workshopList.items;
-  const programmes = programmeList.items;
-
   // An activity can hold a partner whose Admin entry has since stopped being a
   // Partner. It stays selectable for that activity, so an edit does not
   // silently clear it.
@@ -259,10 +237,9 @@ export default function CSRActivityFormPage() {
     setField('status')(e);
   };
 
-  // Changing the type changes which category fields apply. Clearing the ones
-  // that no longer belong (rather than just hiding them) matters because the
-  // serializer validates these per-category -- a stale workshop id surviving
-  // under a trial would submit clean and come back as a confusing 400.
+  // Changing the type changes which category fields apply. The ones that no
+  // longer belong are cleared rather than hidden, so a hidden value is never
+  // saved without anyone seeing it.
   const handleTypeChange = (newId) => {
     const newType = typeOptions.find((t) => t.id === Number(newId));
     const keep = new Set(KIND_FIELDS[kindOfTypeName(newType?.name)]);
@@ -351,9 +328,6 @@ export default function CSRActivityFormPage() {
   const selectedType = typeOptions.find((t) => t.id === Number(form.activityTypeId));
   const kind = kindOfTypeName(selectedType?.name);
   const showField = (name) => KIND_FIELDS[kind].includes(name);
-  // A picker on screen whose list has not arrived cannot be trusted to save.
-  const listPending = (showField('workshopId') && workshopList.status !== 'ready')
-    || (showField('trainingProgrammeId') && programmeList.status !== 'ready');
   // A saved link to a trial outside this grant's list stays visible as itself,
   // so the select does not show "none" while the record still holds it.
   const trialOptions = form.linkedTrialId !== '' && !trials.some((t) => t.id === Number(form.linkedTrialId))
@@ -363,19 +337,6 @@ export default function CSRActivityFormPage() {
   const cityOptions = form.trialCityId !== '' && !grantCities.some((c) => c.id === Number(form.trialCityId))
     ? [...grantCities, { id: Number(form.trialCityId), cityName: activity?.trialCityName || `#${form.trialCityId}` }]
     : grantCities;
-  // Same for a workshop or training programme Admin has since removed; the
-  // activity carries its name, marked "(removed in TTA)".
-  const workshopOptions = form.workshopId !== '' && !workshops.some((w) => w.id === Number(form.workshopId))
-    ? [...workshops, { id: Number(form.workshopId), name: activity?.workshopName || `#${form.workshopId}` }]
-    : workshops;
-  const programmeOptions = form.trainingProgrammeId !== ''
-    && !programmes.some((t) => t.id === Number(form.trainingProgrammeId))
-    ? [...programmes, {
-      id: Number(form.trainingProgrammeId),
-      name: activity?.trainingProgrammeName || `#${form.trainingProgrammeId}`,
-    }]
-    : programmes;
-
   const typeChoices = typeOptions.map((t) => ({
     id: t.id,
     label: t.removed ? `${t.name} (removed in TTA)` : t.name,
@@ -384,8 +345,6 @@ export default function CSRActivityFormPage() {
   const cityChoices = cityOptions.map((c) => ({
     id: c.id, label: c.state ? `${c.cityName}, ${c.state}` : c.cityName,
   }));
-  const workshopChoices = workshopOptions.map((w) => ({ id: w.id, label: w.name }));
-  const programmeChoices = programmeOptions.map((t) => ({ id: t.id, label: t.name }));
   const trialChoices = trialOptions.map((t) => ({
     id: t.id, label: `${t.trialCode ? `${t.trialCode} — ` : ''}${t.trialName || `#${t.id}`}`,
   }));
@@ -585,59 +544,12 @@ export default function CSRActivityFormPage() {
           </div>
         </section>
 
-        {/* What this activity actually was. Which of these show is driven by
-            the activity type selected above (26 Aug review, item N1) -- a
-            trial gets the trial link, a workshop gets the catalog entry plus
-            who delivered it, a training gets the programme. Showing all four
-            regardless of type was the exact complaint. */}
-        {(showField('workshopId') || showField('deliveryMode')
-          || showField('partnerId') || showField('trainingProgrammeId')
-          || showField('linkedTrialId')) && (
+        {/* Which of these show is driven by the activity type selected above:
+            a trial gets the trial link, anything else who delivered it. */}
+        {(showField('deliveryMode') || showField('partnerId') || showField('linkedTrialId')) && (
           <section className="pform-sec pform-sec--detail">
             <h2 className="pform-legend">Delivery</h2>
-            <p className="pform-sub">What this {kind === 'generic' ? 'activity' : kind} was, and who ran it.</p>
-
-            {showField('workshopId') && (
-              <div className="pform-field">
-                <label htmlFor="a-workshop">Workshop</label>
-                <CSRCombobox
-                  id="a-workshop"
-                  value={form.workshopId}
-                  options={workshopChoices}
-                  onChange={setValue('workshopId')}
-                  placeholder="Search workshops"
-                  emptyText="No workshop matches."
-                  disabled={workshopList.status !== 'ready' || workshopOptions.length === 0}
-                  aria-describedby="a-workshop-help"
-                />
-                <ConfigListHelp id="a-workshop-help" list={workshopList} noun="workshops">
-                  {workshops.length === 0
-                    ? 'No workshops yet. They are added in CSR > Programmes & Workshops.'
-                    : 'For a workshop activity. Leave blank otherwise.'}
-                </ConfigListHelp>
-              </div>
-            )}
-
-            {showField('trainingProgrammeId') && (
-              <div className="pform-field">
-                <label htmlFor="a-programme">Training Programme</label>
-                <CSRCombobox
-                  id="a-programme"
-                  value={form.trainingProgrammeId}
-                  options={programmeChoices}
-                  onChange={setValue('trainingProgrammeId')}
-                  placeholder="Search training programmes"
-                  emptyText="No training programme matches."
-                  disabled={programmeList.status !== 'ready' || programmeOptions.length === 0}
-                  aria-describedby="a-programme-help"
-                />
-                <ConfigListHelp id="a-programme-help" list={programmeList} noun="training programmes">
-                  {programmes.length === 0
-                    ? 'No training programmes yet. They are added in CSR > Programmes & Workshops.'
-                    : 'For a multi-month training. Pair it with the start and end dates above.'}
-                </ConfigListHelp>
-              </div>
-            )}
+            <p className="pform-sub">{kind === 'trial' ? 'Which trial this was.' : 'Who ran this activity.'}</p>
 
             {showField('linkedTrialId') && (
               <div className="pform-field">
@@ -719,7 +631,7 @@ export default function CSRActivityFormPage() {
           <button type="button" className="ghostbtn" onClick={() => leave()} disabled={saving}>
             Cancel
           </button>
-          <button type="submit" className="newbtn" disabled={saving || noTypes || listPending}>
+          <button type="submit" className="newbtn" disabled={saving || noTypes}>
             {saving ? 'Saving…' : 'Save'}
           </button>
           <p className="pform-help" aria-live="polite">{activityFormFunderLine(form, localToday(), grant?.showHeldBackToFunder)}</p>
