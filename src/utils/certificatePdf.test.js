@@ -65,7 +65,7 @@ describe('formatPeriod', () => {
     const text = formatPeriod({ periodStart: null, periodEnd: null });
     expect(text).not.toMatch(/null/i);
     expect(text).not.toMatch(/invalid date/i);
-    expect(text).toBe('Period: not stated on the project');
+    expect(text).toBe('Period: not stated on the grant');
   });
 
   test('open text override is used for the null case', () => {
@@ -75,7 +75,7 @@ describe('formatPeriod', () => {
 
   test('one open bound reads as inception/date, not null', () => {
     expect(formatPeriod({ periodStart: null, periodEnd: '2026-06-30' }))
-      .toBe('Period: project inception to 2026-06-30');
+      .toBe('Period: grant inception to 2026-06-30');
     expect(formatPeriod({ periodStart: '2026-01-01', periodEnd: null }))
       .toBe('Period: 2026-01-01 to date');
   });
@@ -283,7 +283,7 @@ describe('buildCertificateDoc — certificate type', () => {
     buildCertificateDoc({ ...base, ...extra }, { variant: 'funder' });
     expect(allText()).not.toMatch(/Certificate type/);
     expect(allText()).not.toMatch(/undefined|null|None/);
-    expect(mockTextCalls[1].str).toBe('Project: Football Program');
+    expect(mockTextCalls[1].str).toBe('Grant: Football Program');
   });
 });
 

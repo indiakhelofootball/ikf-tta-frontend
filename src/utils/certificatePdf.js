@@ -42,9 +42,9 @@ export function formatMoney(value) {
 export function formatPeriod(cert, { openText } = {}) {
   const { periodStart, periodEnd } = cert || {};
   if (!periodStart && !periodEnd) {
-    return openText || 'Period: not stated on the project';
+    return openText || 'Period: not stated on the grant';
   }
-  return `Period: ${periodStart || 'project inception'} to ${periodEnd || 'date'}`;
+  return `Period: ${periodStart || 'grant inception'} to ${periodEnd || 'date'}`;
 }
 
 /**
@@ -164,13 +164,13 @@ export function buildCertificateDoc(cert, { variant = 'funder' } = {}) {
   const certificateType = typeof c.utilisationType === 'string' ? c.utilisationType.trim() : '';
   if (certificateType) line(`Certificate type: ${certificateType}`);
 
-  line(`Project: ${c.projectName || ''}`);
+  line(`Grant: ${c.projectName || ''}`);
   line(`${isInternal ? 'Client / Funder' : 'Funder'}: ${c.clientName || ''}`);
   line(`${isInternal ? 'Sanctioned' : 'Contribution'}: ${formatMoney(c.sanctionedAmount)}`);
   line(`Total Utilised: ${formatMoney(c.totalUtilised)}`);
   line(formatPeriod(c, {
     openText: isInternal
-      ? 'Period: not stated on the project — covers all tagged expenses'
+      ? 'Period: not stated on the grant — covers all tagged expenses'
       : undefined,
   }));
 
@@ -183,7 +183,7 @@ export function buildCertificateDoc(cert, { variant = 'funder' } = {}) {
   const frozen = isInternal ? Boolean(c.frozen) : (c.frozen !== false);
   const frozenAtText = c.frozenAt
     ? new Date(c.frozenAt).toLocaleString('en-IN')
-    : 'project close';
+    : 'grant close';
   const stamp = frozen
     ? `Frozen v${c.certificateVersion ?? '—'} — figures as at ${frozenAtText}`
     : 'Live — figures may still change';
