@@ -1,15 +1,19 @@
 import React, { useState, useEffect } from 'react';
 import {
   Dialog, DialogTitle, DialogContent, DialogActions,
-  TextField, Button, Stack,
+  TextField, Button, Stack, Alert,
 } from '@mui/material';
+import { contractsOverSanctioned, formatAmount } from './csrContractRules';
 
 const EMPTY = {
   reference: '', title: '', amount: '', contractFileName: '', contractDriveLink: '',
   startDate: '', endDate: '', notes: '',
 };
 
-export default function CSRContractModal({ open, contract, onClose, onSave, saving, serverErrors }) {
+export default function CSRContractModal({
+  open, contract, onClose, onSave, saving, serverErrors,
+  sanctionedAmount = null, otherContractsTotal = 0,
+}) {
   const [form, setForm] = useState(EMPTY);
   const [errors, setErrors] = useState({});
 
@@ -40,6 +44,10 @@ export default function CSRContractModal({ open, contract, onClose, onSave, savi
     setForm((f) => ({ ...f, [k]: value }));
     setErrors((prev) => (prev[k] ? { ...prev, [k]: undefined } : prev));
   };
+
+  const over = contractsOverSanctioned({
+    amount: form.amount, otherContractsTotal, sanctionedAmount,
+  });
 
   const validate = () => {
     const next = {};
@@ -94,6 +102,11 @@ export default function CSRContractModal({ open, contract, onClose, onSave, savi
             label="Contract Amount (₹)" value={form.amount} onChange={setField('amount')}
             type="number" error={!!errors.amount} helperText={errors.amount} fullWidth
           />
+          {over && !errors.amount && (
+            <Alert severity="warning">
+              {`With this amount the contracts on this grant total ${formatAmount(over.total)}, more than the ${formatAmount(over.sanctioned)} sanctioned. You can still save.`}
+            </Alert>
+          )}
           {/* Signed Date removed on the 26 Aug client review ("we will remove
               the sign date"). The backend column is kept so no recorded date is
               destroyed; it is simply no longer asked for or served. */}

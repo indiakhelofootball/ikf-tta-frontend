@@ -144,7 +144,7 @@ export default function CSRProjectManagementPage() {
       });
       setContractsByProject(byProject);
     } catch (e) {
-      if (seq === latestLoad.current) notify(e.message || 'Failed to load projects.', 'error');
+      if (seq === latestLoad.current) notify(e.message || 'Failed to load grants.', 'error');
     } finally {
       if (seq === latestLoad.current) setLoading(false);
     }
@@ -215,13 +215,13 @@ export default function CSRProjectManagementPage() {
     <div className="csrx csrx-page">
       <div className="ph">
         <div>
-          <h2>CSR Projects</h2>
+          <h2>CSR Grants</h2>
           <p>Every grant IKF holds, and what has been promised against it.</p>
         </div>
         {editable && (
           <button type="button" className="newbtn" onClick={openCreate}>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M12 5v14M5 12h14" /></svg>
-            New Project
+            New Grant
           </button>
         )}
       </div>
@@ -230,8 +230,8 @@ export default function CSRProjectManagementPage() {
         <label className="sb">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="11" cy="11" r="7" /><path d="M21 21l-4-4" /></svg>
           <input
-            placeholder="Search by project, funder or TTA project…"
-            aria-label="Search projects"
+            placeholder="Search by grant, funder or TTA project…"
+            aria-label="Search grants"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
@@ -257,11 +257,11 @@ export default function CSRProjectManagementPage() {
       ) : filtered.length === 0 ? (
         <div className="panel">
           <div className="empty">
-            <h3>{projects.length === 0 ? (showDeleted ? 'No deleted grants' : 'No grants yet') : 'No projects match'}</h3>
+            <h3>{projects.length === 0 ? (showDeleted ? 'No deleted grants' : 'No grants yet') : 'No grants match'}</h3>
             {projects.length === 0
               ? (showDeleted
                 ? 'A grant deleted from its page is kept here until a super admin restores it.'
-                : 'A CSR project records what a funder sanctioned and what IKF promised in return.')
+                : 'A CSR grant records what a funder sanctioned and what IKF promised in return.')
               : 'Clear the search or change the filter.'}
           </div>
         </div>
@@ -274,8 +274,8 @@ export default function CSRProjectManagementPage() {
                   or it reads as "23 projects" over a panel showing five. */}
               <span>
                 {pageCount > 1
-                  ? `All projects · showing ${rangeLabel} of ${filtered.length}`
-                  : `All projects (${filtered.length})`}
+                  ? `All grants · showing ${rangeLabel} of ${filtered.length}`
+                  : `All grants (${filtered.length})`}
               </span>
               <button type="button" className="sort" onClick={cycleSort}>
                 Sort by: {SORTS[sortKey].label} <span className="cv">▾</span>
@@ -415,7 +415,7 @@ export default function CSRProjectManagementPage() {
 
                 <div className="blocks">
                   <div className="blk">
-                    <h4>About the project</h4>
+                    <h4>About the grant</h4>
                     <p>{selected.description || 'No description recorded yet.'}</p>
                   </div>
                   <div className="blk">

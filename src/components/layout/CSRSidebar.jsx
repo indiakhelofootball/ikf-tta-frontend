@@ -22,7 +22,6 @@ import {
   Palette as BrandingIcon,
   HandshakeOutlined as PartnersIcon,
   ContactsOutlined as ContactsIcon,
-  SchoolOutlined as ProgrammesIcon,
   SwapHoriz as SwitchIcon,
 } from '@mui/icons-material';
 import { Menu, MenuItem, ListItemIcon } from '@mui/material';
@@ -210,7 +209,7 @@ export default function CSRSidebar({ collapsed, onToggle }) {
       collapsed={collapsed}
       onToggle={onToggle}
       title="CSR"
-      subtitle="Project Delivery"
+      subtitle="Grant Delivery"
       mark="CSR"
       variant="csr"
       brandIcon={LeafMark}
@@ -218,10 +217,9 @@ export default function CSRSidebar({ collapsed, onToggle }) {
       footerCollapsed={<AccountRow user={user} compact />}
     >
       {canView('csr') && item({ to: '/csr', icon: <CSRIcon fontSize="small" />, label: 'Dashboard', end: true })}
-      {canView('csr') && item({ to: '/csr/projects', icon: <ProjectsIcon fontSize="small" />, label: 'Projects', forceActive: onProjectDetail })}
+      {canView('csr') && item({ to: '/csr/projects', icon: <ProjectsIcon fontSize="small" />, label: 'Grants', forceActive: onProjectDetail })}
       {canView('csr') && item({ to: '/csr/partners', icon: <PartnersIcon fontSize="small" />, label: 'Partners' })}
       {canView('csr') && item({ to: '/csr/contacts', icon: <ContactsIcon fontSize="small" />, label: 'Contacts', end: true })}
-      {canView('csr') && item({ to: '/csr/programmes', icon: <ProgrammesIcon fontSize="small" />, label: 'Programmes & Workshops' })}
       {canView('csr') && item({ to: '/csr/reports', icon: <ReportsIcon fontSize="small" />, label: 'Reports' })}
       {canView('csr') && item({ to: '/csr/utilisation', icon: <UtilisationIcon fontSize="small" />, label: 'Work Utilisation' })}
       {showSetup && <div className="sidebar-divider" role="presentation" />}

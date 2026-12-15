@@ -104,7 +104,7 @@ test('a new branding suggests its link from the grant funder until the link is e
   csrAPI.branding.getAll.mockResolvedValue([]);
   render(<CSRBrandingPage />);
   await userEvent.click(await screen.findByRole('button', { name: /^new$/i }));
-  await userEvent.click(screen.getByRole('combobox', { name: 'Project' }));
+  await userEvent.click(screen.getByRole('combobox', { name: 'Grant' }));
   await userEvent.click(await screen.findByRole('option', { name: 'Grassroots Football' }));
   expect(screen.getByLabelText('Funder name')).toHaveValue('DLF Foundation');
   expect(screen.getByLabelText('Slug (URL key)')).toHaveValue('dlf');
@@ -118,14 +118,14 @@ test('New does not offer a grant that already has branding; editing still shows 
   ]);
   render(<CSRBrandingPage />);
   await userEvent.click(await screen.findByRole('button', { name: /^new$/i }));
-  await userEvent.click(screen.getByRole('combobox', { name: 'Project' }));
+  await userEvent.click(screen.getByRole('combobox', { name: 'Grant' }));
   expect(await screen.findByRole('option', { name: 'Girls League' })).toBeInTheDocument();
   expect(screen.queryByRole('option', { name: 'Grassroots Football' })).toBeNull();
   await userEvent.keyboard('{Escape}');
   await userEvent.click(screen.getByRole('button', { name: /cancel/i }));
 
   await userEvent.click(await screen.findByRole('button', { name: /edit branding acme foundation/i }));
-  expect(screen.getByRole('combobox', { name: 'Project' })).toHaveTextContent('Grassroots Football');
+  expect(screen.getByRole('combobox', { name: 'Grant' })).toHaveTextContent('Grassroots Football');
 });
 
 test('the link cannot be edited once a funder has signed in', async () => {
@@ -162,7 +162,7 @@ test('a refused image saves nothing, says which image and why, and keeps the dia
   csrAPI.branding.getAll.mockResolvedValue([]);
   render(<CSRBrandingPage />);
   await userEvent.click(await screen.findByRole('button', { name: /^new$/i }));
-  await userEvent.click(screen.getByLabelText('Project'));
+  await userEvent.click(screen.getByLabelText('Grant'));
   await userEvent.click(await screen.findByRole('option', { name: 'Grassroots Football' }));
   const pic = new File([new Uint8Array([255, 216, 255])], 'pitch.jpg', { type: 'image/jpeg' });
   await userEvent.upload(screen.getByLabelText('Login image file'), pic);

@@ -309,7 +309,7 @@ export default function CSRProjectFormPage() {
     try {
       if (isEdit) await csrAPI.projects.update(id, payload);
       else await csrAPI.projects.create(payload);
-      leave(isEdit ? 'Project updated.' : 'Project created.');
+      leave(isEdit ? 'Grant updated.' : 'Grant created.');
     } catch (err) {
       // Stay on the page. Navigating away on a failed save is how typed work
       // gets thrown out — the grant is gone and the person has nothing to retry.
@@ -363,11 +363,11 @@ export default function CSRProjectFormPage() {
         <div className="pform-state pform-state-bad">
           <h2>Grant not found</h2>
           <p>
-            No CSR project could be loaded for reference {id}. It may have been
+            No CSR grant could be loaded for reference {id}. It may have been
             deleted, or you may not have access to it.
           </p>
           <button type="button" className="ghostbtn" onClick={() => navigate('/csr/projects')}>
-            Back to projects
+            Back to grants
           </button>
         </div>
       </div>
@@ -382,7 +382,7 @@ export default function CSRProjectFormPage() {
     ? '' : `\u20b9${Number(form.sanctionedAmount).toLocaleString('en-IN')}`;
   const steps = [
     {
-      n: 1, label: 'Project details', hint: 'Name & description',
+      n: 1, label: 'Grant details', hint: 'Name & description',
       done: progress.name, summary: form.name.trim(),
     },
     {
@@ -411,20 +411,20 @@ export default function CSRProjectFormPage() {
   return (
     <div className="csrx csrx-page">
       <nav className="pform-crumb" aria-label="Breadcrumb">
-        <button type="button" className="pform-back" onClick={() => leave()}>Projects</button>
+        <button type="button" className="pform-back" onClick={() => leave()}>Grants</button>
         <span aria-hidden="true">/</span>
-        <span className="pform-crumb-now">{isEdit ? 'Edit Project' : 'New Project'}</span>
+        <span className="pform-crumb-now">{isEdit ? 'Edit Grant' : 'New Grant'}</span>
       </nav>
 
       <div className="pform-shell">
         <form className="pform" onSubmit={handleSubmit} noValidate>
 
           <section className="pform-sec pform-sec--grant">
-            <h2 className="pform-legend">Project details</h2>
+            <h2 className="pform-legend">Grant details</h2>
             <p className="pform-sub">Name the initiative and describe what it sets out to do.</p>
 
             <div className="pform-field">
-              <label htmlFor="csr-name">Project name <span className="pform-req" aria-hidden="true">*</span></label>
+              <label htmlFor="csr-name">Grant name <span className="pform-req" aria-hidden="true">*</span></label>
               <div className={`pform-input${progress.name ? ' ok' : ''}`}>
                 <input
                   id="csr-name" type="text" value={form.name} onChange={setField('name')}
@@ -432,7 +432,7 @@ export default function CSRProjectFormPage() {
                 />
               </div>
               <p id="csr-name-help" className={`pform-help${errors.name ? ' bad' : ''}`}>
-                {errors.name || 'Appears on the project card and every funder report.'}
+                {errors.name || 'Appears on the grant card and every funder report.'}
               </p>
             </div>
 

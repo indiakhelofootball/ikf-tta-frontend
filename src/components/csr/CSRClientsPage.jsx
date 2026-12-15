@@ -31,7 +31,7 @@ function OnboardModal({ open, projects, defaultProjectId = '', onClose, onSave, 
 
   const validate = () => {
     const next = {};
-    if (!form.projectId) next.projectId = 'Pick a project';
+    if (!form.projectId) next.projectId = 'Pick a grant';
     if (!form.firstName.trim()) next.firstName = 'Required';
     if (!form.email.trim()) next.email = 'Required';
     else if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(form.email.trim())) next.email = 'Enter a valid email';
@@ -63,9 +63,9 @@ function OnboardModal({ open, projects, defaultProjectId = '', onClose, onSave, 
             the password you set here, and can change it with Change password on their portal.
           </Typography>
           <TextField
-            label="Project" value={form.projectId} onChange={setField('projectId')}
+            label="Grant" value={form.projectId} onChange={setField('projectId')}
             select fullWidth error={!!errors.projectId}
-            helperText={noProjects ? 'No CSR projects yet — create one first.' : errors.projectId}
+            helperText={noProjects ? 'No CSR grants yet — create one first.' : errors.projectId}
             disabled={noProjects}
           >
             {/* 26 Aug review, 04:35: funder prime, project name secondary. */}

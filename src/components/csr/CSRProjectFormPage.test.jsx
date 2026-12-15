@@ -116,7 +116,7 @@ test('the season is asked beside the project, because together they are one iden
     csrAPI.projects.create.mockResolvedValue({});
     render(<CSRProjectFormPage />);
 
-    await userEvent.type(screen.getByLabelText(/project name/i), '  Khelo Girls  ');
+    await userEvent.type(screen.getByLabelText(/grant name/i), '  Khelo Girls  ');
     await pickFunder('Tata Trusts');
     await userEvent.type(screen.getByLabelText(/sanctioned amount/i), '1200000');
     await userEvent.click(screen.getByRole('button', { name: /save/i }));
@@ -132,7 +132,7 @@ test('the season is asked beside the project, because together they are one iden
     // The confirmation rides in navigation state: the page that reports the
     // save is not the page that performed it.
     expect(mockNavigate).toHaveBeenCalledWith(
-      '/csr/projects', { state: { saved: 'Project created.' } },
+      '/csr/projects', { state: { saved: 'Grant created.' } },
     );
   });
 
@@ -141,7 +141,7 @@ test('the season is asked beside the project, because together they are one iden
     await listsLoaded();
     expect(screen.getByText('Added in Admin > CSR > Funder Organisations, by an admin.')).toBeInTheDocument();
 
-    await userEvent.type(screen.getByLabelText(/project name/i), 'Khelo Girls');
+    await userEvent.type(screen.getByLabelText(/grant name/i), 'Khelo Girls');
     await userEvent.type(screen.getByLabelText(/sanctioned amount/i), '1200000');
     await userEvent.click(screen.getByRole('button', { name: /save/i }));
 
@@ -168,7 +168,7 @@ test('the season is asked beside the project, because together they are one iden
     csrAPI.projects.create.mockResolvedValue({});
     render(<CSRProjectFormPage />);
 
-    await userEvent.type(screen.getByLabelText(/project name/i), 'Khelo Girls');
+    await userEvent.type(screen.getByLabelText(/grant name/i), 'Khelo Girls');
     await pickFunder('Tata Trusts');
     await userEvent.type(screen.getByLabelText(/sanctioned amount/i), '1200000');
     fireEvent.change(screen.getByLabelText(/start date/i), { target: { value: '2026-04-05' } });
@@ -222,7 +222,7 @@ describe('editing a grant', () => {
     expect(id).toBe('11');
     expect(payload.season).toBe('Season 6');
     expect(mockNavigate).toHaveBeenCalledWith(
-      '/csr/projects', { state: { saved: 'Project updated.' } },
+      '/csr/projects', { state: { saved: 'Grant updated.' } },
     );
   });
 
@@ -244,7 +244,7 @@ describe('editing a grant', () => {
     await waitFor(() => expect(csrAPI.projects.getById).toHaveBeenCalled());
     // An empty form here would look like "new grant" and a save would silently
     // create a duplicate instead of editing the one that was asked for.
-    expect(screen.queryByLabelText(/project name/i)).toBeNull();
+    expect(screen.queryByLabelText(/grant name/i)).toBeNull();
     expect(csrAPI.projects.create).not.toHaveBeenCalled();
   });
 
@@ -269,7 +269,7 @@ describe('the completion bar', () => {
     expect(bar).toHaveAttribute('aria-valuemax', '5');
     expect(bar).toHaveAttribute('aria-valuenow', '0');
 
-    await userEvent.type(screen.getByLabelText(/project name/i), 'Khelo Girls');
+    await userEvent.type(screen.getByLabelText(/grant name/i), 'Khelo Girls');
     await waitFor(() => expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '1'));
 
     // Description is not tracked — it is not a field a funder queries a grant
@@ -301,7 +301,7 @@ test('cancel leaves without writing anything', async () => {
 describe('the sanctioned amount', () => {
   const create = async (amount) => {
     render(<CSRProjectFormPage />);
-    await userEvent.type(screen.getByLabelText(/project name/i), 'Khelo Girls');
+    await userEvent.type(screen.getByLabelText(/grant name/i), 'Khelo Girls');
     await pickFunder('Tata Trusts');
     await userEvent.type(screen.getByLabelText(/sanctioned amount/i), amount);
     await userEvent.click(screen.getByRole('button', { name: /^save$/i }));
@@ -359,7 +359,7 @@ describe('show cancelled and overdue activities to the funder', () => {
     render(<CSRProjectFormPage />);
 
     expect(screen.getByRole('switch', { name: SWITCH })).not.toBeChecked();
-    await userEvent.type(screen.getByLabelText(/project name/i), 'Khelo Girls');
+    await userEvent.type(screen.getByLabelText(/grant name/i), 'Khelo Girls');
     await pickFunder('Tata Trusts');
     await userEvent.type(screen.getByLabelText(/sanctioned amount/i), '1200000');
     await userEvent.click(screen.getByRole('button', { name: /save/i }));
@@ -398,7 +398,7 @@ describe('D-019: the grant picks the cities it funds', () => {
   ];
 
   const fillRequired = async () => {
-    await userEvent.type(screen.getByLabelText(/project name/i), 'Vardhman');
+    await userEvent.type(screen.getByLabelText(/grant name/i), 'Vardhman');
     await pickFunder('Vardhman');
     await userEvent.type(screen.getByLabelText(/sanctioned amount/i), '500000');
   };
@@ -574,7 +574,7 @@ test('D-019: the city error clears once a city is ticked', async () => {
 describe('financial year', () => {
   const FY = /financial year/i;
   const fillRequired = async () => {
-    await userEvent.type(screen.getByLabelText(/project name/i), 'Khelo Girls');
+    await userEvent.type(screen.getByLabelText(/grant name/i), 'Khelo Girls');
     await pickFunder('Tata Trusts');
     await userEvent.type(screen.getByLabelText(/sanctioned amount/i), '1200000');
   };
@@ -670,7 +670,7 @@ describe('a new grant cannot start Closed', () => {
     err.response = { status: 400, data: { status: [msg] } };
     csrAPI.projects.create.mockRejectedValue(err);
     render(<CSRProjectFormPage />);
-    await userEvent.type(screen.getByLabelText(/project name/i), 'Khelo Girls');
+    await userEvent.type(screen.getByLabelText(/grant name/i), 'Khelo Girls');
     await pickFunder('Tata Trusts');
     await userEvent.type(screen.getByLabelText(/sanctioned amount/i), '1200000');
     await userEvent.click(screen.getByRole('button', { name: /save/i }));
@@ -701,7 +701,7 @@ describe('Edit grant from the grant page', () => {
     await screen.findByDisplayValue('Tata Trusts');
     await userEvent.click(screen.getByRole('button', { name: /^save$/i }));
     await waitFor(() => expect(csrAPI.projects.update).toHaveBeenCalled());
-    expect(mockNavigate).toHaveBeenCalledWith('/csr/11', { state: { saved: 'Project updated.' } });
+    expect(mockNavigate).toHaveBeenCalledWith('/csr/11', { state: { saved: 'Grant updated.' } });
   });
 
   test('a return target outside CSR is ignored', async () => {
@@ -771,7 +771,7 @@ describe('Admin lists are fetched when the form opens', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Could not load the seasons.');
     expect(screen.getByLabelText(/season/i)).toBeDisabled();
-    await userEvent.type(screen.getByLabelText(/project name/i), 'Khelo Girls');
+    await userEvent.type(screen.getByLabelText(/grant name/i), 'Khelo Girls');
     await pickFunder('Tata Trusts');
     await userEvent.type(screen.getByLabelText(/sanctioned amount/i), '1200000');
     const save = screen.getByRole('button', { name: /^save$/i });

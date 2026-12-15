@@ -37,7 +37,7 @@ const pageTitles = {
   // Header shows WHERE you are; the page renders its own title. Keep the two
   // distinct — TTA's convention (header "Vendors" / page "Vendor Management").
   "/csr": "CSR Dashboard",
-  "/csr/projects": "Projects",
+  "/csr/projects": "Grants",
   "/csr/partners": "Partners",
   "/csr/partners/new": "New Partner",
   "/csr/contacts": "Contacts",
@@ -53,7 +53,7 @@ const pageTitles = {
   // "Dashboard" while you were editing a grant: /csr/projects/new is three
   // segments, so it misses the /csr/:id pattern below and falls through to the
   // default.
-  "/csr/projects/new": "New Project",
+  "/csr/projects/new": "New Grant",
   // Same reason as the grant form above: /csr/activities/new and
   // /csr/reports/new are each three segments, so they miss the /csr/:id
   // pattern below and fall through to the default.
@@ -71,8 +71,8 @@ const pageTitles = {
 // for "you opened one of these", not the project's own name.
 const dynamicRoutePatterns = [
   { pattern: /^\/trials\/[^/]+$/, title: "Project" },
-  { pattern: /^\/csr\/[^/]+$/, title: "Project" },
-  { pattern: /^\/csr\/projects\/[^/]+\/edit$/, title: "Edit Project" },
+  { pattern: /^\/csr\/[^/]+$/, title: "Grant" },
+  { pattern: /^\/csr\/projects\/[^/]+\/edit$/, title: "Edit Grant" },
   { pattern: /^\/csr\/activities\/[^/]+\/edit$/, title: "Edit Activity" },
   { pattern: /^\/csr\/reports\/[^/]+\/edit$/, title: "Edit Report" },
   { pattern: /^\/csr\/contacts\/[^/]+\/edit$/, title: "Edit Contact" },

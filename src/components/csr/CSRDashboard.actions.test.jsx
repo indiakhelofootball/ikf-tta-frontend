@@ -40,16 +40,16 @@ beforeEach(() => {
   csrAPI.utilisationCertificate.mockResolvedValue({ totalUtilised: '0', excludedItems: [] });
 });
 
-test('New Project opens the new-grant form, not the list', async () => {
+test('New Grant opens the new-grant form, not the list', async () => {
   mockCanEdit = true;
   render(<CSRDashboard />);
-  fireEvent.click(await screen.findByRole('button', { name: 'New Project' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'New Grant' }));
   expect(mockNavigate).toHaveBeenCalledWith('/csr/projects/new');
 });
 
-test('a view-only user is not offered New Project, and keeps the other shortcuts', async () => {
+test('a view-only user is not offered New Grant, and keeps the other shortcuts', async () => {
   mockCanEdit = false;
   render(<CSRDashboard />);
-  expect(await screen.findByRole('button', { name: 'Projects' })).toBeInTheDocument();
-  expect(screen.queryByRole('button', { name: 'New Project' })).toBeNull();
+  expect(await screen.findByRole('button', { name: 'Grants' })).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'New Grant' })).toBeNull();
 });

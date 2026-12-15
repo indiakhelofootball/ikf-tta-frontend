@@ -196,7 +196,7 @@ function GrantTrials({ project, editable }) {
   return (
     <section className="ovw-trials" aria-labelledby="grant-trials-heading">
       <h3 id="grant-trials-heading">
-        {ended ? 'Trials conducted on this project' : 'Following trials will be conducted on this project'}
+        {ended ? 'Trials conducted on this grant' : 'Following trials will be conducted on this grant'}
       </h3>
       {linked && !project.season && (
         <p className="ovw-note">
@@ -248,7 +248,7 @@ function GrantTrials({ project, editable }) {
           </div>
 
           {trials.length === 0 ? (
-            <div className="empty"><h3>No trials found for {scope || 'this project'}</h3></div>
+            <div className="empty"><h3>No trials found for {scope || 'this grant'}</h3></div>
           ) : trials.map((t) => (
             <div className="lwrap" key={t.id}>
               <div className="lgrid lgrid--trials lgrid--6 lrow">
@@ -270,7 +270,7 @@ function GrantTrials({ project, editable }) {
             <div className="tfoot">
               <span className="cnt">
                 Showing {trials.length} of {trials.length}
-                {' '}{trials.length === 1 ? 'trial' : 'trials'} on this project
+                {' '}{trials.length === 1 ? 'trial' : 'trials'} on this grant
               </span>
             </div>
           )}
@@ -521,7 +521,7 @@ export default function CSRProjectDetailPage() {
             {attached.map((line) => <li key={line}>{line}</li>)}
           </ul>
           <Typography variant="body2">
-            Nothing is lost; a super admin can restore it from Projects &gt; Deleted.
+            Nothing is lost; a super admin can restore it from Grants &gt; Deleted.
           </Typography>
         </>
       ),
@@ -529,7 +529,7 @@ export default function CSRProjectDetailPage() {
       onConfirm: async () => {
         try {
           await csrAPI.projects.delete(id);
-          navigate('/csr/projects', { state: { saved: 'Grant deleted. It is in Projects > Deleted.' } });
+          navigate('/csr/projects', { state: { saved: 'Grant deleted. It is in Grants > Deleted.' } });
         } catch (e) {
           notify(e.message || 'Delete failed.', 'error');
         }
@@ -843,7 +843,7 @@ export default function CSRProjectDetailPage() {
     return (
       <Container maxWidth="md" sx={{ py: 4 }}>
         <Button startIcon={<BackIcon />} onClick={() => navigate('/csr')}>Back</Button>
-        <Typography sx={{ mt: 2 }} color="text.secondary">Project not found.</Typography>
+        <Typography sx={{ mt: 2 }} color="text.secondary">Grant not found.</Typography>
       </Container>
     );
   }
@@ -875,7 +875,7 @@ export default function CSRProjectDetailPage() {
   return (
     <Container className="csrx" maxWidth="lg" sx={{ py: 3 }}>
       <Button startIcon={<BackIcon />} onClick={() => navigate('/csr/projects')} sx={{ mb: 2 }}>
-        All Projects
+        All Grants
       </Button>
       {/* Which TTA project this grant belongs to, above the grant's own name:
           structural information, not money and not a promise, so it carries no
@@ -1289,7 +1289,7 @@ export default function CSRProjectDetailPage() {
 
       {tab === GRANT_TABS.contracts && (
         <CSRContractManagementPage
-          projectId={id} startWith={contractStart}
+          projectId={id} startWith={contractStart} sanctionedAmount={project?.sanctionedAmount ?? null}
           onStarted={clearContractStart} onContractsLoaded={setContracts}
           evidence={listFailed.activities || listFailed.athletes ? null : {
             activities: activities.length,
@@ -1577,7 +1577,7 @@ export default function CSRProjectDetailPage() {
                 <div className="tfoot">
                   <span className="cnt">
                     Showing {athletes.length} of {athletes.length}{' '}
-                    {athletes.length === 1 ? 'athlete' : 'athletes'} scouted on this project
+                    {athletes.length === 1 ? 'athlete' : 'athletes'} scouted on this grant
                   </span>
                 </div>
               )}

@@ -322,7 +322,7 @@ export default function CSRContactFormPage() {
           <h2>No grant selected</h2>
           <p>A contact has to belong to a grant. Open it from the grant's Contacts tab.</p>
           <button type="button" className="ghostbtn" onClick={() => navigate('/csr/projects')}>
-            Back to projects
+            Back to grants
           </button>
         </div>
       </div>

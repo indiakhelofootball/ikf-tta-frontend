@@ -35,6 +35,7 @@ const countOf = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 // 2026); null when either list failed to load, so a wrong count is never shown.
 export default function CSRContractManagementPage({
   projectId, startWith = null, onStarted, onContractsLoaded, evidence = null,
+  sanctionedAmount = null,
 }) {
   const { canEdit } = useGrants();
   const editable = canEdit('csr');
@@ -290,7 +291,7 @@ export default function CSRContractManagementPage({
       ) : filtered.length === 0 ? (
         <Typography color="text.secondary" sx={{ py: 4, textAlign: 'center' }}>
           {contracts.length === 0
-            ? 'No grant contracts recorded for this project.'
+            ? 'No contracts recorded for this grant.'
             : 'No contracts match the current filters.'}
         </Typography>
       ) : (
@@ -315,6 +316,10 @@ export default function CSRContractManagementPage({
         onSave={saveContract}
         saving={saving}
         serverErrors={serverErrors}
+        sanctionedAmount={sanctionedAmount}
+        otherContractsTotal={contracts
+          .filter((c) => c.id !== contractModal.editing?.id)
+          .reduce((sum, c) => sum + (Number(c.amount) || 0), 0)}
       />
       <CSRDeliverableModal
         open={deliverableModal.open}

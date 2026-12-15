@@ -48,6 +48,17 @@ export const formatAmount = (value) =>
     ? '—'
     : `₹${Number(value).toLocaleString('en-IN')}`;
 
+// How far the grant's contracts would run past its sanctioned amount, or null
+// when they don't, or when either figure is missing. Owner, 15 Dec 2026: warn on
+// the contract form, never refuse the save.
+export const contractsOverSanctioned = ({ amount, otherContractsTotal = 0, sanctionedAmount }) => {
+  if (amount === '' || amount == null || sanctionedAmount === '' || sanctionedAmount == null) return null;
+  const sanctioned = Number(sanctionedAmount);
+  const total = Number(otherContractsTotal || 0) + Number(amount);
+  if (Number.isNaN(sanctioned) || Number.isNaN(total) || total <= sanctioned) return null;
+  return { total, sanctioned };
+};
+
 export const contractLabel = (contract) =>
   contract?.reference || contract?.title || `Contract #${contract?.id ?? ''}`.trim();
 

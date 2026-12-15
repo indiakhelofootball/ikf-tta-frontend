@@ -171,7 +171,7 @@ describe('the Funder tab', () => {
     await openFunderTab();
     await userEvent.click(screen.getByRole('button', { name: /Onboard Funder/ }));
     const dialog = await screen.findByRole('dialog');
-    await userEvent.click(within(dialog).getByLabelText('Project'));
+    await userEvent.click(within(dialog).getByLabelText('Grant'));
     const options = screen.getAllByRole('option').map((o) => o.textContent);
     expect(options).toEqual(['BDSA — Khelo Girls 2026']);
     await userEvent.click(screen.getByRole('option', { name: 'BDSA — Khelo Girls 2026' }));

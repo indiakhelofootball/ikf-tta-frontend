@@ -40,8 +40,8 @@ jest.mock('../../utils/certificatePdf', () => ({ downloadCertificatePdf: jest.fn
 
 const { csrAPI } = require('../../services/api');
 
-const HEADING = 'Following trials will be conducted on this project';
-const PAST_HEADING = 'Trials conducted on this project';
+const HEADING = 'Following trials will be conducted on this grant';
+const PAST_HEADING = 'Trials conducted on this grant';
 
 const GRANT = {
   id: 42,

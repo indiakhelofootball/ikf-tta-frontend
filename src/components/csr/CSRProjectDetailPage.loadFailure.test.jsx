@@ -67,7 +67,7 @@ test('a server error on the grant is a load failure with Retry, not "not found"'
   render(<CSRProjectDetailPage />);
 
   expect(await screen.findByText('Could not load this grant.')).toBeInTheDocument();
-  expect(screen.queryByText('Project not found.')).not.toBeInTheDocument();
+  expect(screen.queryByText('Grant not found.')).not.toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Back' })).toBeInTheDocument();
 
   fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
@@ -80,13 +80,13 @@ test('a network failure (no HTTP status) is a load failure too', async () => {
   csrAPI.projects.getById.mockRejectedValueOnce(new Error('Failed to fetch'));
   render(<CSRProjectDetailPage />);
   expect(await screen.findByText('Could not load this grant.')).toBeInTheDocument();
-  expect(screen.queryByText('Project not found.')).not.toBeInTheDocument();
+  expect(screen.queryByText('Grant not found.')).not.toBeInTheDocument();
 });
 
-test('a 404 on the grant still reads "Project not found." with Back and no Retry', async () => {
+test('a 404 on the grant still reads "Grant not found." with Back and no Retry', async () => {
   csrAPI.projects.getById.mockRejectedValueOnce(httpError(404, 'Not found.'));
   render(<CSRProjectDetailPage />);
-  expect(await screen.findByText('Project not found.')).toBeInTheDocument();
+  expect(await screen.findByText('Grant not found.')).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Back' })).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
   expect(screen.queryByText('Could not load this grant.')).not.toBeInTheDocument();

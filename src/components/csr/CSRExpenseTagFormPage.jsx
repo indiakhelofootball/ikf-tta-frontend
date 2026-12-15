@@ -133,7 +133,7 @@ export default function CSRExpenseTagFormPage() {
           <h2>No grant selected</h2>
           <p>An expense tag has to belong to a grant. Open it from the grant's Utilisation tab.</p>
           <button type="button" className="ghostbtn" onClick={() => navigate('/csr/projects')}>
-            Back to projects
+            Back to grants
           </button>
         </div>
       </div>

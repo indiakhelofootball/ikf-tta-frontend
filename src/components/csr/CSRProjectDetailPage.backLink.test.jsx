@@ -64,9 +64,9 @@ beforeEach(() => {
   csrAPI.expenseTags.getAll.mockResolvedValue([]);
 });
 
-test('All Projects goes to the projects list, not the Dashboard', async () => {
+test('All Grants goes to the projects list, not the Dashboard', async () => {
   render(<CSRProjectDetailPage />);
-  fireEvent.click(await screen.findByRole('button', { name: 'All Projects' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'All Grants' }));
   expect(mockNavigate).toHaveBeenCalledWith('/csr/projects');
 });
 

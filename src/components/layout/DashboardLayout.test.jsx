@@ -55,14 +55,14 @@ function renderAt(pathname) {
 describe('DashboardLayout header/breadcrumb title', () => {
   it('renders the exact-match title for a static CSR route', () => {
     renderAt('/csr/projects');
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Projects');
-    expect(screen.getByText('Home / Projects')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Grants');
+    expect(screen.getByText('Home / Grants')).toBeInTheDocument();
   });
 
   it('resolves a real CSR project id (/csr/:id) instead of falling back to Dashboard', () => {
     renderAt('/csr/42');
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Project');
-    expect(screen.getByText('Home / Project')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Grant');
+    expect(screen.getByText('Home / Grant')).toBeInTheDocument();
     expect(screen.queryByText('Home / Dashboard')).not.toBeInTheDocument();
   });
 

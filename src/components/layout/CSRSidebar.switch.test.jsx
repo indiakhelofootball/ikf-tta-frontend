@@ -57,7 +57,11 @@ test('a super admin gets Switch to TTA', () => {
   expect(screen.getByText('Switch to TTA')).toBeInTheDocument();
 });
 
-test('a CSR operator finds Programmes & Workshops in the rail (D-044)', () => {
+// Owner, 15 Dec 2026: the activity form no longer uses the list, so the rail
+// stops offering it. The list itself is kept.
+test('the rail no longer offers Programmes & Workshops, and names grants "Grants"', () => {
   renderAs('CSR_OPS', { csr: true });
-  expect(screen.getByRole('link', { name: /Programmes & Workshops/ })).toHaveAttribute('href', '/csr/programmes');
+  expect(screen.queryByRole('link', { name: /Programmes & Workshops/ })).toBeNull();
+  expect(screen.getByRole('link', { name: /^Grants/ })).toHaveAttribute('href', '/csr/projects');
+  expect(screen.queryByRole('link', { name: /^Projects/ })).toBeNull();
 });

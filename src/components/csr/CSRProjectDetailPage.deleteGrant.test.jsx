@@ -72,7 +72,7 @@ test('the prompt names what stays attached and where it comes back from', async 
   expect(within(dialog).getByText('0 contacts')).toBeInTheDocument();
   expect(within(dialog).getByText('1 athlete')).toBeInTheDocument();
   expect(within(dialog).getByText(
-    'Nothing is lost; a super admin can restore it from Projects > Deleted.',
+    'Nothing is lost; a super admin can restore it from Grants > Deleted.',
   )).toBeInTheDocument();
 });
 

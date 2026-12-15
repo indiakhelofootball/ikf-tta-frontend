@@ -223,7 +223,7 @@ export function BrandingManager({ projectId = null, onSaved }) {
 
   const save = async () => {
     const next = {};
-    if (!form.projectId) next.projectId = 'Pick a project';
+    if (!form.projectId) next.projectId = 'Pick a grant';
     if (!form.slug.trim()) next.slug = 'Required';
     ['primaryColor', 'secondaryColor'].forEach((k) => {
       if (form[k].trim() && !normaliseHex(form[k])) next[k] = HEX_ERROR;
@@ -382,7 +382,7 @@ export function BrandingManager({ projectId = null, onSaved }) {
         <DialogContent>
           <Stack spacing={2} sx={{ mt: 1 }}>
             <TextField
-              label="Project" value={form.projectId} onChange={setProject} select fullWidth
+              label="Grant" value={form.projectId} onChange={setProject} select fullWidth
               error={!!errors.projectId} helperText={errors.projectId} disabled={!!modal.editing || scoped}
             >
               {(scoped ? projects.filter((p) => p.id === projectId) : projects)

@@ -268,7 +268,7 @@ export default function CSRReportFormPage() {
           <h2>No grant selected</h2>
           <p>A report has to belong to a grant. Open it from the grant's Reports tab.</p>
           <button type="button" className="ghostbtn" onClick={() => navigate('/csr/projects')}>
-            Back to projects
+            Back to grants
           </button>
         </div>
       </div>

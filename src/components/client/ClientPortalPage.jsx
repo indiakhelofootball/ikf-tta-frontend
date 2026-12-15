@@ -1472,7 +1472,7 @@ export default function ClientPortalPage({ source = funderSource, preview = null
             <h2 className="ctitle" id="cp-cert">Utilisation Certificate</h2>
             <div className="crow-s">
               Version {cert.certificateVersion} · figures fixed
-              {frozenOn ? ` on ${frozenOn}` : ' at project close'}
+              {frozenOn ? ` on ${frozenOn}` : ' at grant close'}
             </div>
           </div>
           <Button
@@ -1628,7 +1628,7 @@ export default function ClientPortalPage({ source = funderSource, preview = null
 
             {/* Project sub-chips when current FY has multiple projects */}
             {projectsInActiveFY.length > 1 && (
-              <div className="cproj-chips" role="group" aria-label="Projects in this Financial Year">
+              <div className="cproj-chips" role="group" aria-label="Grants in this Financial Year">
                 {projectsInActiveFY.map((p) => {
                   const isSelected = p.id === project?.id;
                   return (

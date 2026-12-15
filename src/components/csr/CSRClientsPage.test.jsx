@@ -78,7 +78,7 @@ test('after onboarding, the link, email and password are shown together to send'
   Object.assign(navigator, { clipboard: { writeText } });
   render(<CSRClientsPage />);
   fireEvent.click(await screen.findByRole('button', { name: /Onboard Funder/ }));
-  fireEvent.mouseDown(screen.getByLabelText('Project'));
+  fireEvent.mouseDown(screen.getByLabelText('Grant'));
   fireEvent.click(await screen.findByRole('option', { name: /Vardhman Steel/ }));
   fireEvent.change(screen.getByLabelText('First Name'), { target: { value: 'Asha' } });
   fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'sanskriti@vs.com' } });
@@ -96,7 +96,7 @@ test('a funder login is not created without a name', async () => {
   csrAPI.projects.getAll.mockResolvedValue([{ id: 1, name: 'Football for All', clientName: 'Vardhman Steel' }]);
   render(<CSRClientsPage />);
   fireEvent.click(await screen.findByRole('button', { name: /Onboard Funder/ }));
-  fireEvent.mouseDown(screen.getByLabelText('Project'));
+  fireEvent.mouseDown(screen.getByLabelText('Grant'));
   fireEvent.click(await screen.findByRole('option', { name: /Vardhman Steel/ }));
   fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'sanskriti@vs.com' } });
   fireEvent.change(screen.getByLabelText('Initial Password'), { target: { value: 'Start-Pass-2026' } });

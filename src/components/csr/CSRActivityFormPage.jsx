@@ -395,7 +395,7 @@ export default function CSRActivityFormPage() {
           <h2>No grant selected</h2>
           <p>An activity has to belong to a grant. Open it from the grant's Activities tab.</p>
           <button type="button" className="ghostbtn" onClick={() => navigate('/csr/projects')}>
-            Back to projects
+            Back to grants
           </button>
         </div>
       </div>

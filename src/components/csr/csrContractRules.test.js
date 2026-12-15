@@ -6,6 +6,7 @@ import {
   certificateFreezeState,
   contractLabel,
   formatAmount,
+  contractsOverSanctioned,
 } from './csrContractRules';
 
 describe('deliverableRollup', () => {
@@ -130,5 +131,20 @@ describe('labels', () => {
     expect(formatAmount(null)).toBe('—');
     expect(formatAmount('')).toBe('—');
     expect(formatAmount(0)).toBe('₹0');
+  });
+});
+
+describe('contractsOverSanctioned', () => {
+  test('null at or under the sanctioned amount', () => {
+    expect(contractsOverSanctioned({ amount: '400', otherContractsTotal: 600, sanctionedAmount: '1000' })).toBeNull();
+  });
+  test('the total and the sanctioned amount when over', () => {
+    expect(contractsOverSanctioned({ amount: '401', otherContractsTotal: 600, sanctionedAmount: '1000' }))
+      .toEqual({ total: 1001, sanctioned: 1000 });
+  });
+  test('null when either figure is missing', () => {
+    expect(contractsOverSanctioned({ amount: '', sanctionedAmount: '10' })).toBeNull();
+    expect(contractsOverSanctioned({ amount: '50', sanctionedAmount: null })).toBeNull();
+    expect(contractsOverSanctioned({ amount: '50', sanctionedAmount: '' })).toBeNull();
   });
 });
