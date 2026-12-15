@@ -549,7 +549,7 @@ export default function CSRActivityFormPage() {
         {(showField('deliveryMode') || showField('partnerId') || showField('linkedTrialId')) && (
           <section className="pform-sec pform-sec--detail">
             <h2 className="pform-legend">Delivery</h2>
-            <p className="pform-sub">{kind === 'trial' ? 'Which trial this was.' : 'Who ran this activity.'}</p>
+            <p className="pform-sub">What this {kind === 'generic' ? 'activity' : kind} was, and who ran it.</p>
 
             {showField('linkedTrialId') && (
               <div className="pform-field">
